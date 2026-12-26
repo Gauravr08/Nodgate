@@ -12,6 +12,7 @@ import { ToolRegistry } from "../registry.js";
 import { Gateway } from "../gateway.js";
 import { startDashboard, type DashboardHandle } from "../dashboard/server.js";
 import { notifyPending } from "../notify.js";
+import { ToolGuard, describeAlert, type ToolAlert } from "../toolguard.js";
 
 export interface RunningGateway {
   dashboardPort: number;
@@ -26,6 +27,7 @@ export function watchPolicies(
   configPath: string,
   live: WardenConfig,
   onWarning: (msg: string) => void,
+  onReload?: () => void,
 ): () => void {
   let timer: NodeJS.Timeout | null = null;
   const watcher = watch(configPath, () => {
@@ -38,6 +40,7 @@ export function watchPolicies(
         live.defaults = next.defaults;
         live.scanner = next.scanner;
         console.error("[warden] policies reloaded");
+        onReload?.();
       } catch (e) {
         const msg = `config reload failed, keeping last-good policies: ${(e as Error).message}`;
         console.error(`[warden] ${msg}`);
@@ -76,17 +79,39 @@ export async function startGateway(
     await downstream.start();
 
     const registry = new ToolRegistry();
+    // Reads the mode from the live config so a hot-reloaded change takes effect.
+    const toolGuard = new ToolGuard(audit, () => config.scanner.tool_definitions);
+    toolGuard.on("alert", (a: ToolAlert) => {
+      console.error(`[warden] ${describeAlert(a)}`);
+      dash?.broadcast("warning", { message: describeAlert(a) });
+    });
     const gateway = new Gateway({
-      config, configPath, downstream, registry, approvals, audit,
+      config, configPath, downstream, registry, approvals, audit, toolGuard,
       dashboardUrl: () => (dash ? `http://127.0.0.1:${dash.port}` : undefined),
     });
     await gateway.refreshTools();
 
-    dash = await startDashboard({ approvals, audit, configPath, registry }, config.dashboard.port);
+    dash = await startDashboard(
+      {
+        approvals, audit, configPath, registry,
+        tools: { alerts: () => toolGuard.alerts(), trust: (server, tool) => gateway.trustTool(server, tool) },
+      },
+      config.dashboard.port,
+    );
     console.error(`[warden] dashboard: http://127.0.0.1:${dash.port}`);
 
-    stopWatch = watchPolicies(configPath, config, (msg) =>
-      dash!.broadcast("warning", { message: msg }),
+    let guardMode = config.scanner.tool_definitions;
+    stopWatch = watchPolicies(
+      configPath,
+      config,
+      (msg) => dash!.broadcast("warning", { message: msg }),
+      () => {
+        // Re-vet the tools only when the mode changed, so an ordinary policy edit
+        // does not make the agent re-list its tools.
+        if (config.scanner.tool_definitions === guardMode) return;
+        guardMode = config.scanner.tool_definitions;
+        void gateway.refreshTools(true);
+      },
     );
 
     const transport = frontendTransport ?? new StdioServerTransport();

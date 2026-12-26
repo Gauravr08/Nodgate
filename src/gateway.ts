@@ -16,6 +16,7 @@ import { scanArgs, scanResult } from "./scanner/index.js";
 import type { AuditStore } from "./audit/store.js";
 import type { ApprovalManager } from "./approval/manager.js";
 import type { ToolRegistry } from "./registry.js";
+import type { ToolGuard } from "./toolguard.js";
 import { blockMessage, explainAsk } from "./explain.js";
 
 export interface GatewayDownstream {
@@ -33,6 +34,8 @@ export interface GatewayDeps {
   registry: ToolRegistry;
   approvals: ApprovalManager;
   audit: AuditStore;
+  /** Vets tool definitions before the agent sees them; without it every tool is exposed as-is. */
+  toolGuard?: ToolGuard;
   /** Where the dashboard is, once it is up: block messages point the user there. */
   dashboardUrl?: () => string | undefined;
 }
@@ -72,11 +75,16 @@ export class Gateway {
   }
 
   async refreshTools(notify = false): Promise<void> {
+    const guard = this.deps.toolGuard;
+    const vet = (name: string, tools: Tool[]): Tool[] => (guard ? guard.inspect(name, tools) : tools);
     const byServer = new Map<string, Tool[]>();
     for (const name of this.deps.downstream.serverNames()) {
-      if (this.deps.downstream.state(name) !== "running") continue;
+      if (this.deps.downstream.state(name) !== "running") {
+        vet(name, []); // nothing exposed, so no alert about it either
+        continue;
+      }
       try {
-        byServer.set(name, await this.deps.downstream.listTools(name));
+        byServer.set(name, vet(name, await this.deps.downstream.listTools(name)));
       } catch {
         byServer.set(name, []);
       }
@@ -89,6 +97,13 @@ export class Gateway {
         // not connected yet — fine
       }
     }
+  }
+
+  /** Accepts the current version of a tool that has an open alert, then re-exposes it. */
+  async trustTool(server: string, tool: string): Promise<boolean> {
+    if (!this.deps.toolGuard?.trust(server, tool)) return false;
+    await this.refreshTools(true);
+    return true;
   }
 
   async callTool(exposedName: string, args: Record<string, unknown>): Promise<CallToolResult> {

@@ -10,6 +10,7 @@ import { applyRulesToText, rulesFromText } from "../policy/rules-doc.js";
 import type { ToolRegistry } from "../registry.js";
 import type { ApprovalAction, ApprovalManager } from "../approval/manager.js";
 import type { AuditStore } from "../audit/store.js";
+import type { ToolAlert } from "../toolguard.js";
 import { explainRecord } from "../explain.js";
 import { DASHBOARD_HTML } from "./ui.js";
 
@@ -173,6 +174,8 @@ export interface DashboardDeps {
   audit: AuditStore;
   configPath?: string;
   registry?: ToolRegistry;
+  /** Open tool-definition alerts, and the action that accepts one. */
+  tools?: { alerts(): ToolAlert[]; trust(server: string, tool: string): Promise<boolean> };
 }
 
 export async function startDashboard(
@@ -241,6 +244,13 @@ export async function startDashboard(
         const id = url.pathname.slice("/api/pending/".length);
         const body = (await readJson(req)) as { action: ApprovalAction };
         const ok = deps.approvals.resolve(id, body.action);
+        json(res, ok ? 200 : 404, { ok });
+      } else if (req.method === "GET" && url.pathname === "/api/tools/alerts") {
+        json(res, 200, deps.tools?.alerts() ?? []);
+      } else if (req.method === "POST" && url.pathname === "/api/tools/trust") {
+        const b = await readJson(req);
+        if (typeof b.server !== "string" || typeof b.tool !== "string") throw new HttpError(400, "server and tool must be strings");
+        const ok = (await deps.tools?.trust(b.server, b.tool)) ?? false;
         json(res, ok ? 200 : 404, { ok });
       } else if (req.method === "GET" && url.pathname === "/api/audit") {
         const rows = deps.audit.query({

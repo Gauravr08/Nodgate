@@ -405,6 +405,12 @@ export const DASHBOARD_HTML = `<!doctype html>
 <main id="live" role="tabpanel" aria-labelledby="tab-live">
   <div class="stats" id="stats"></div>
 
+  <section class="section" id="tool-alerts-section" hidden>
+    <div class="section-head"><h2>Tool alerts<span class="count" id="tool-alerts-count"></span></h2></div>
+    <p class="help" style="margin-bottom:var(--s-3)">A server is offering a tool whose description looks like hidden instructions, or has changed since you first used it. Read it, then trust it only if it looks right.</p>
+    <div id="tool-alerts" class="pending-list"></div>
+  </section>
+
   <section class="section">
     <div class="section-head"><h2>Pending approvals<span class="count" id="pending-count"></span></h2></div>
     <div id="pending" class="pending-list"></div>
@@ -623,6 +629,37 @@ $("pending").addEventListener("click", (ev) => {
   if (c) act(c.getAttribute("data-id"), btn.getAttribute("data-act"));
 });
 
+// ---- tool alerts (a tool definition looks poisoned, or changed since it was trusted) ----
+function alertCard(a) {
+  const what = a.kind === "changed" ? "changed since you trusted it" : "suspicious description";
+  const state = a.blocked ? "Hidden from the agent until you trust it." : "Still visible to the agent.";
+  return '<article class="card pcard" data-server="' + esc(a.server) + '" data-tool="' + esc(a.tool) + '">' +
+    '<div class="pcard-head"><span class="pcard-title">' + esc(a.server) + " / " + esc(a.tool) + "</span>" +
+    '<span class="pill ' + (a.blocked ? "bad" : "warn") + '">' + esc(what) + "</span></div>" +
+    (a.flags.length ? "<div>" + chips(a.flags) + "</div>" : "") +
+    '<pre class="code">' + esc(a.description || "(no description)") + "</pre>" +
+    '<div class="actions"><span class="help">' + esc(state) + '</span><span class="grow"></span>' +
+    '<button class="btn ghost" data-trust="1">Trust this version</button></div></article>';
+}
+
+function renderToolAlerts(alerts) {
+  $("tool-alerts-section").hidden = alerts.length === 0;
+  $("tool-alerts").innerHTML = alerts.map(alertCard).join("");
+  $("tool-alerts-count").textContent = alerts.length ? "(" + alerts.length + ")" : "";
+}
+
+$("tool-alerts").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button[data-trust]");
+  const c = btn && btn.closest(".pcard");
+  if (!c) return;
+  await fetch("/api/tools/trust", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ server: c.getAttribute("data-server"), tool: c.getAttribute("data-tool") }),
+  });
+  refresh();
+});
+
 function tickWaits() {
   document.querySelectorAll(".wait[data-created]").forEach((el) => {
     el.textContent = waitText(Number(el.getAttribute("data-created")));
@@ -717,6 +754,7 @@ async function refresh() {
   try {
     const pending = await (await fetch("/api/pending")).json();
     renderPending(pending);
+    renderToolAlerts(await (await fetch("/api/tools/alerts")).json());
     const q = decisionFilter ? "?decision=" + encodeURIComponent(decisionFilter) : "";
     auditRows = await (await fetch("/api/audit" + q)).json();
     // stats describe everything, not just the filtered view

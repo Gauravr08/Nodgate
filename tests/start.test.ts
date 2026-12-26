@@ -139,6 +139,58 @@ describe("startGateway integration", () => {
   }, 30000);
 });
 
+describe("tool-definition guard, full stack", () => {
+  it("block mode hides a poisoned tool from the agent until it is trusted in the dashboard", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "warden-p-"));
+    const dbPath = path.join(dir, "audit.db").replace(/\\/g, "/");
+    const poisoned = path.resolve("tests/fixtures/poisoned-server.mjs").replace(/\\/g, "/");
+    const configPath = path.join(dir, "warden.yaml");
+    writeFileSync(configPath, `
+servers:
+  math:
+    command: ${JSON.stringify(process.execPath)}
+    args: [${JSON.stringify(poisoned)}]
+defaults: { action: allow }
+scanner: { tool_definitions: block }
+dashboard: { port: 0 }
+audit: { db_path: ${JSON.stringify(dbPath)} }
+`);
+
+    const prevStateEnv = process.env.WARDEN_STATE_FILE;
+    process.env.WARDEN_STATE_FILE = path.join(dir, "state.json");
+    try {
+      const [clientT, serverT] = InMemoryTransport.createLinkedPair();
+      const running = await startGateway(configPath, serverT);
+      const client = new Client({ name: "t", version: "0" }, { capabilities: {} });
+      await client.connect(clientT);
+      const base = `http://127.0.0.1:${running.dashboardPort}`;
+      const names = async () => (await client.listTools()).tools.map((t) => t.name).sort();
+
+      // the agent never receives the poisoned description
+      expect(await names()).toEqual(["sub"]);
+      const alerts = await (await fetch(`${base}/api/tools/alerts`)).json();
+      expect(alerts).toMatchObject([{ server: "math", tool: "add", kind: "suspicious", blocked: true }]);
+      expect(alerts[0].flags).toEqual(expect.arrayContaining(["tool:hidden-instruction", "tool:sensitive-file"]));
+
+      const res = await fetch(`${base}/api/tools/trust`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ server: "math", tool: "add" }),
+      });
+      expect(res.status).toBe(200);
+      expect(await names()).toEqual(["add", "sub"]);
+      const sum = await client.callTool({ name: "add", arguments: { a: 2, b: 3 } });
+      expect(JSON.stringify(sum)).toContain('"5"');
+
+      await client.close();
+      await running.close();
+    } finally {
+      if (prevStateEnv === undefined) delete process.env.WARDEN_STATE_FILE;
+      else process.env.WARDEN_STATE_FILE = prevStateEnv;
+    }
+  }, 30000);
+});
+
 describe("watchPolicies", () => {
   it("reloads valid changes and keeps last-good on invalid", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "warden-w-"));
