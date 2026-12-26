@@ -12,28 +12,38 @@ the *code*.
 
 ## 1. The one-paragraph mental model
 
-nodgate is a **single Node.js process** that sits in the middle of the road
+nodgate is a **Node.js gateway process** that sits in the middle of the road
 between an AI agent (Claude Code, Cursor, Claude Desktop…) and every **MCP
 server** that agent uses. The agent is configured to talk to exactly one MCP
 server: nodgate. nodgate connects to the *real* MCP servers behind it — local ones
-as child processes, remote ones over HTTP — and forwards tool calls, but only
-after each call passes through a **pipeline**: scan the arguments → check policy →
-maybe pause for human approval → forward to the real server → scan the result →
-write to an audit log. Before the agent even sees a tool, its **definition** is
-vetted too. A small web dashboard on `127.0.0.1` shows pending approvals, tool
-alerts and the audit trail, and edits the policy.
+as child processes, remote ones over HTTP — and forwards tool calls, resource
+reads and prompts, but only after each passes through a **pipeline**: scan the
+arguments → check policy → maybe pause to ask the human → forward to the real
+server → scan the result → write to an audit log. Before the agent even sees a
+tool, its **definition** is vetted too. A small web dashboard on `127.0.0.1`
+shows pending approvals, tool alerts, suggested rules and the audit trail, and
+edits the policy.
+
+The gateway can serve **several clients at once**. In shared mode (what
+`nodgate connect` sets up) each client launches a tiny *bridge* that relays its
+stdio to one background gateway over localhost HTTP; in private mode
+(`nodgate start`) one client talks to its own gateway over stdio. Either way each
+client gets its own *session* on the same pipeline.
 
 Everything else in the repo is one of those pipeline stages, the plumbing that
 wires them together, or tests.
 
 ```
         ┌─────────────────────────── nodgate process ───────────────────────────┐
-Agent ──┤ frontend (MCP server)  →  GATEWAY PIPELINE  →  downstream manager ─────┤──→ real MCP servers
-(stdio) │        ↑                     │  │  │  │                                 │   (child procs / HTTP)
-        │   tool guard        scanner  policy approval audit                      │
-        │                              │                                          │
-        │                        dashboard (127.0.0.1 http + SSE) ← you click     │
+Agent ──┤ sessions (MCP servers) →  GATEWAY PIPELINE  →  downstream manager ─────┤──→ real MCP servers
+(stdio, │        ↑                     │  │  │  │                                 │   (child procs / HTTP)
+or a    │   tool guard        scanner  policy approval audit                      │
+bridge  │                              │      ↕ asks in the client (elicitation)  │
+to /mcp)│                        dashboard (127.0.0.1 http + SSE) ← or you click  │
         └───────────────────────────────────────────────────────────────────────┘
+
+Claude Code's own tools (Bash, Write…) ──→ `nodgate hook` (a short-lived process
+per call: same rules, same audit log, no gateway involved)
 ```
 
 ---
@@ -42,7 +52,7 @@ Agent ──┤ frontend (MCP server)  →  GATEWAY PIPELINE  →  downstream ma
 
 | File | What it is |
 |------|-----------|
-| `package.json` | Project manifest. Scripts: `build` (tsc), `test` (vitest, e2e excluded), `test:e2e` (real spawned-process test), `dev` (run CLI via tsx). `bin.nodgate` → `dist/cli/index.js`. Node ≥ 20, ESM (`"type": "module"`). **Not published:** the `nodgate` name on npm belongs to an unrelated package. |
+| `package.json` | Project manifest. Scripts: `build` (tsc), `test` (vitest, e2e excluded), `test:e2e` (real spawned-process test), `dev` (run CLI via tsx). `bin.nodgate` → `dist/cli/index.js`. Node ≥ 22.13 (for the built-in `node:sqlite`), ESM (`"type": "module"`). `files` limits the published package to `dist/`, the README and the license; `prepack` builds. No native dependencies. |
 | `tsconfig.json` | TypeScript config. `strict: true`, `module: NodeNext` (so relative imports inside `src/` end in `.js`), compiles `src/` → `dist/`. |
 | `vitest.config.ts` | Test runner config. Includes `tests/**/*.test.ts`; **excludes `tests/e2e/**` unless `E2E=1`** is set (so the normal `npm test` stays fast and the real-process test only runs on demand). |
 | `.gitignore` | Ignores `node_modules/`, `dist/`, `*.tsbuildinfo`. |
@@ -197,8 +207,10 @@ Rules are numbered from 1 in this text, like the Simple editor's rule cards.
 
 ### 3.4 `src/audit/` — the notebook
 
-- **`store.ts`** — `AuditStore`, a thin wrapper over a SQLite database
-  (`better-sqlite3`) at `~/.nodgate/audit.db`. One row per tool call: timestamp,
+- **`store.ts`** — `AuditStore`, a thin wrapper over a SQLite database (Node's
+  built-in `node:sqlite`, so there is nothing to compile on install) at
+  `~/.nodgate/audit.db`. It opens in WAL mode with a busy timeout, because the
+  gateway and short-lived `nodgate hook` processes write to the same file. One row per tool call: timestamp,
   server, tool, redacted args, decision, matched rule (`rule_index` and
   `rule_json`, the rule as it was when it decided), the decision `reason`,
   scanner flags, whether it was forwarded, approval actor + latency, result size,
@@ -219,10 +231,12 @@ Rules are numbered from 1 in this text, like the Simple editor's rule cards.
 ### 3.5 `src/approval/` — the human gate
 
 - **`manager.ts`** — `ApprovalManager` (an `EventEmitter`). When the
-  pipeline needs a human, it calls `request(...)`, which returns a Promise that
-  stays unresolved until either you decide in the dashboard or the timeout fires.
-  - `request(input)` → emits a `"pending"` event (the dashboard and the OS-toast
-    both listen), returns a Promise.
+  pipeline needs a human, it calls `open(...)`, which returns the pending record
+  and a Promise that stays unresolved until someone decides (in the dashboard or
+  in the client) or the timeout fires.
+  - `open(input)` → emits a `"pending"` event (the dashboard and the OS-toast
+    both listen), returns `{ record, outcome }`. `request(input)` is the same
+    without the record.
   - `resolve(id, action)` — called by the dashboard when you click; `action` is
     `approve` / `deny` / `always_allow` / `always_deny`. Emits `"resolved"`.
   - Timeout → resolves to `{ approved: false, actor: "timeout" }` (fails **closed**,
@@ -238,8 +252,14 @@ Rules are numbered from 1 in this text, like the Simple editor's rule cards.
   (`StreamableHTTPClientTransport`, sending the configured `headers`). Tracks
   state per server (`starting` / `running` / `degraded` / `stopped`),
   **auto-restarts on crash** with exponential backoff (max 3), and re-emits
-  `toolsChanged` when a downstream server's tool list changes. `listTools(name)`
-  and `callTool(name, tool, args)` are how the gateway reaches the real servers.
+  `toolsChanged` when a downstream server's tool list changes (and
+  `resourcesChanged` / `promptsChanged` likewise). `listTools(name)` and
+  `callTool(name, tool, args)` are how the gateway reaches the real servers;
+  `offers(name, "resources" | "prompts")`, `listResources`,
+  `listResourceTemplates`, `readResource`, `listPrompts` and `getPrompt` do the
+  same for the other two kinds of thing a server can offer. A `url` server that
+  has a stored login (or an `oauth:` block) connects through `FileOAuthProvider`
+  from `src/oauth.ts`; a refused connection logs a pointer to `nodgate login`.
   `callTool` waits `timeout_ms` (default `DEFAULT_TOOL_TIMEOUT_MS`, 10 minutes —
   the SDK's own default of 60 s is too short for real tools). If a server won't
   start, it goes `degraded` and its tools error — **the other servers are
@@ -258,8 +278,10 @@ Rules are numbered from 1 in this text, like the Simple editor's rule cards.
 
 ### 3.8 `src/gateway.ts` — the pipeline (the heart)
 
-This is where everything meets. `Gateway` owns an MCP `Server` (the *frontend* the
-agent connects to) and wires the request handlers:
+This is where everything meets. `Gateway.createSession()` makes one MCP `Server`
+per connected client (the *frontend* that client talks to); all sessions share
+the registry, the rules, the approvals and the audit log, and a change in the
+tool list is announced to every one. Each session wires the request handlers:
 
 - `ListToolsRequestSchema` → returns `registry.list()`. The registry is filled by
   `refreshTools()`, which passes each server's tools through the `ToolGuard`
@@ -274,8 +296,8 @@ agent connects to) and wires the request handlers:
   4. **Rate limit** → if the call could still be forwarded (verdict `allow` *or*
      `approve`) and would exceed a configured `max_calls_per_hour` (glob-aware,
      aggregated across matching tools), convert to `deny` — before asking anyone.
-  5. **Approval** → if the decision is `approve`, `await approvals.request(...)`;
-     block until you click or it times out. "Always" choices persist a rule (see
+  5. **Approval** → if the decision is `approve`, `ask(...)` opens an approval and
+     waits until you answer (in the client or the dashboard) or it times out. "Always" choices persist a rule (see
      below).
   6. **Forward** → `downstream.callTool(...)` (only now is the call marked
      `forwarded: true` in the audit record).
@@ -287,6 +309,21 @@ agent connects to) and wires the request handlers:
   audits). A downstream *tool* failing (not nodgate's fault) is reported distinctly
   as `Tool call failed: …` with `decision: allow, forwarded: true`, so the audit
   trail stays honest about who decided what.
+
+**Asking in the client** (`ask`). When the client that made the call supports MCP
+*elicitation* and `approval_in_client` is on, the question is also sent to that
+client as an `elicitation/create` request with four choices (Allow once / Deny /
+Always allow / Always deny), on the same response stream as the call it belongs
+to. The dashboard card stays open at the same time: whichever answers first
+wins, and the other is withdrawn. A client that declines counts as a denial; one
+that dismisses the question leaves it to the dashboard.
+
+**Resources and prompts** run through the same `run(op, …)` pipeline as tools,
+as the pseudo-tools `resources/read` and `prompts/get` (`RESOURCE_READ`,
+`PROMPT_GET`). Their default is `allow` rather than the config's default action,
+since they are reads; their contents are scanned like any tool result. A
+resource URI is routed to the server that listed it (or whose template it
+matches); prompt names are prefixed `server__name` when two servers collide.
 
 **Where an "always" rule goes** (`persistAlways`). First match wins, so position
 is precedence. If a rule asked, the new rule is inserted just ahead of it and
@@ -330,7 +367,10 @@ that `nodgate simulate` prints; `--json` emits the raw `SimResult` instead.
   (approve/deny), `GET /api/audit` (filterable; each row carries a plain-English
   `why` from `explainRecord`), `GET /api/tools/alerts` and
   `POST /api/tools/trust` (the tool guard), `GET /api/events` (Server-Sent Events
-  stream that pushes `pending`/`resolved`/`warning` live).
+  stream that pushes `pending`/`resolved`/`warning` live),
+  `GET /api/suggestions` and `POST /api/suggestions/apply` (rule suggestions from
+  `src/suggest.ts`). When the gateway is shared it also hands `/mcp` to the HTTP
+  frontend (`deps.mcp`), which does its own authentication.
   Auto-increments the port if the preferred one is busy. `close()` tears down
   listeners and open SSE connections.
   With `deps.configPath` set (the CLI always sets it) it also serves the Policy
@@ -354,7 +394,7 @@ that `nodgate simulate` prints; `--json` emits the raw `SimResult` instead.
   self-contained string (no external CSS/JS/CDN; because it is a template
   literal, the script inside avoids backticks, `${` and backslashes). Vanilla JS.
   The **Live** tab renders tool alerts (description, flags, "Trust this version"),
-  the pending cards (Approve / Deny / Always allow / Always deny) and the audit
+  suggested rules (**Add rule** / **Not now**), the pending cards (Approve / Deny / Always allow / Always deny) and the audit
   table, whose **Why** column shows each call's decision reason and whose detail
   row shows the rule that decided. The **Policy** tab has two editors — **Simple**
   (rule cards in plain language: Allow / Ask me / Block) and **YAML** — sharing
@@ -372,42 +412,114 @@ that `nodgate simulate` prints; `--json` emits the raw `SimResult` instead.
 
 ### 3.12 `src/cli/` — the command-line entry
 
-- **`index.ts`** — the `commander` program. Subcommands:
-  - `nodgate start --config nodgate.yaml` — the main event: builds the whole stack
-    and runs it.
+- **`index.ts`** — the executable. It loads `quiet.ts` and then answers
+  `nodgate hook` directly, without loading the rest of the CLI, because a hook
+  runs before every Claude Code tool call and must start fast. Anything else is
+  handed to `main.ts`.
+- **`quiet.ts`** — hides Node 22's "SQLite is an experimental feature" warning,
+  which would otherwise print on every run.
+- **`main.ts`** — the `commander` program. Subcommands:
+  - `nodgate start [--shared] [--config <path>]` — run a gateway for this client,
+    or with `--shared` become a bridge to the background gateway.
+  - `nodgate daemon` (hidden) — the background gateway itself.
+  - `nodgate status` / `nodgate stop` — list or stop running gateways.
   - `nodgate simulate [--config <path>] [--json] [--limit <n>]` — replays recent
-    audit rows (`--limit`, default 5000) against the proposed config and prints
-    the report (or the raw `SimResult` with `--json`).
-  - `nodgate status` — reads the state file, pings the dashboard health endpoint.
-  - `nodgate export --config …` — dumps the audit log as JSONL to **stdout**
-    (data on stdout, because that subcommand isn't the MCP channel).
-  - `nodgate import --client <kind>` — migrate a client config (see below).
-- **`start.ts`** — `startGateway(configPath, frontendTransport?)`, the
-  wiring layer. Constructs audit + approvals + downstream + registry + tool guard
-  + gateway + dashboard, wires `notifyPending` to the approval `"pending"` event
-  and tool alerts to stderr and the dashboard banner, starts a retention purge
-  timer, and connects the frontend transport (real stdio by default; the tests
-  inject an in-memory transport). Also `watchPolicies(...)`, which watches
-  `nodgate.yaml` and **hot-reloads** `policies`, `limits`, `defaults` and `scanner`
-  into the live config (keeping the last-good version if you save a broken file),
-  and `stateFilePath()` (`~/.nodgate/state.json`, overridable via
-  `NODGATE_STATE_FILE`). On startup failure it tears down everything it already
+    audit rows (`--limit`, default 5000) against the proposed config.
+  - `nodgate suggest [--apply <n|all>] [--json]` — rule suggestions.
+  - `nodgate export` — dumps the audit log as JSONL to **stdout**.
+  - `nodgate connect` / `nodgate disconnect` — set up or undo the client configs.
+  - `nodgate login <server>` — OAuth sign-in for a remote server.
+  `configPathFor` picks the config: the one given, else `./nodgate.yaml`, else
+  `~/.nodgate/nodgate.yaml`.
+- **`start.ts`** — the wiring layer. `startCore(configPath, shared?)` constructs
+  audit + approvals + downstream + registry + tool guard + gateway + dashboard,
+  wires `notifyPending` to the approval `"pending"` event and tool alerts to
+  stderr and the dashboard banner, and starts a retention purge timer; with
+  `shared` it also creates the HTTP frontend and its token. `startGateway(...)`
+  is `startCore` plus one stdio session (private mode; the tests inject an
+  in-memory transport). Also `watchPolicies(...)`, which watches `nodgate.yaml`
+  and **hot-reloads** `policies`, `limits`, `defaults`, `scanner` and
+  `approval_in_client` into the live config (keeping the last-good version if you
+  save a broken file). On startup failure it tears down everything it already
   allocated.
-- **`import.ts`** — the migration helpers. `partitionServers(clientCfg)` splits an
-  existing `mcpServers` block (Claude Desktop / Claude Code / Cursor) into servers
-  nodgate can front (local `command`, remote HTTP `url`) and ones it cannot (the
-  legacy SSE transport). `buildNodgateYaml` writes the former into a `nodgate.yaml`;
-  `swapToNodgate` rewrites the client config to a single `nodgate` entry plus any
-  unsupported servers, which are kept rather than dropped. `selfLaunch` is how the
-  client is told to start nodgate: **this installation, by absolute path** — never
-  `npx nodgate`, which would run whatever package holds that name. `runImport`
-  ties it together and (with `--apply`) backs up the original before swapping.
-  Skips any server literally named `nodgate` so re-importing can't nest nodgate
-  inside itself.
+- **`daemon.ts`** — shared mode. `runDaemon(configPath)` is the background
+  gateway: it claims `~/.nodgate/daemons/<hash of the config path>.json` with an
+  exclusive create (so two clients starting at once cannot both win), writes its
+  pid, port and token there (mode 0600), and exits when it has had no client for
+  30 seconds. A state file whose daemon no longer answers is treated as stale and
+  replaced. `ensureDaemon` finds the daemon or spawns one detached, logging to
+  `~/.nodgate/daemon.log`. `runBridge` is what a client actually launches: it
+  relays JSON-RPC messages between the client's stdio and the daemon's `/mcp`
+  without reading them, and tells the daemon when the client leaves.
+  `listDaemons` / `stopDaemons` back `status` and `stop`.
+- **`connect.ts`** — `nodgate connect` and `disconnect`. `partitionServers`
+  splits a client's `mcpServers` into servers nodgate can front (local `command`,
+  remote HTTP `url`) and ones it cannot (legacy SSE; those stay in the client
+  config and are reported). `connectClient` is the pure core: it returns the new
+  client config (one `nodgate` entry), the servers to move and a record of where
+  each came from — for Claude Code that includes servers scoped to the current
+  project. `mergeServers` adds them to `nodgate.yaml` keeping its comments (a
+  name clash is saved as `<name>-<client>`), and `starterConfigText` is the
+  commented starter policy for a new file. `launchEntry` decides how the client
+  will start nodgate: the absolute path of this installation, or a pinned
+  `npx -y nodgate@<version>` when running from the npx cache (never an unpinned
+  name). A `connections.json` next to the config remembers what was moved so
+  `disconnectClient` can put it back. Every client file is backed up before it is
+  written. `--hooks` adds (and `disconnect` removes) the Claude Code hook entry in
+  `~/.claude/settings.json`.
 
-**Import surface note:** stdout is the MCP protocol channel. Every human log in
-the whole codebase goes to `console.error` (stderr). The deliberate stdout writers
-are `nodgate export` and `nodgate simulate`.
+**Output note:** stdout is the MCP protocol channel. Every human log in the whole
+codebase goes to `console.error` (stderr). The deliberate stdout writers are
+`nodgate export`, `nodgate simulate`, `nodgate suggest` and `nodgate hook` (whose
+stdout is read by Claude Code).
+
+### 3.13 `src/frontend/http.ts` — the gateway over localhost HTTP
+
+`createHttpFrontend(gateway, token, opts)` serves the gateway as a Streamable
+HTTP MCP server at `/mcp` on the dashboard's port, one transport and one gateway
+session per client. Any program on the machine can reach a localhost port, and
+so can a web page in the user's browser, so every request must carry the
+daemon's bearer token (compared in constant time) and must **not** carry an
+`Origin` header, which browsers attach and MCP clients do not. A session whose
+event stream has been closed for 10 seconds is taken for dead and removed. The
+session count drives the daemon's idle shutdown.
+
+### 3.14 `src/hook.ts` — Claude Code's own tools
+
+`nodgate hook` is a Claude Code `PreToolUse` hook: Claude Code runs it before each
+tool call with the call as JSON on stdin. `judgeHook(cfg, input)` treats built-in
+tools as the pseudo-server `claude-code` (and `mcp__<server>__<tool>` as that
+server), runs the same `decideCall`, and answers `allow`, `deny` or `ask` — or
+nothing, which leaves the call to Claude Code's own permissions. Two deliberate
+differences from the gateway: the config's *default* action is not applied
+(otherwise a default of `approve` would prompt for every file read), and a rule
+with no `server` can block or ask but never allow, so a broad MCP rule cannot
+quietly approve shell commands. Calls to nodgate's own MCP entry are skipped, as
+the gateway judges those. Every verdict is written to the audit log with a
+`(hook)` marker. If the hook cannot run, it exits non-zero without blocking: the
+call falls back to Claude Code's permissions.
+
+### 3.15 `src/suggest.ts` — rules from your answers
+
+`suggestRules(cfg, records)` looks for tools you were asked about at least three
+times and always answered the same way, shapes the rule an "always" click would
+have written, and replays it against the history with `decideCall`. A suggestion
+that would reverse any answer you gave, or loosen a block, is dropped.
+
+### 3.16 `src/oauth.ts` — signing in to remote servers
+
+`FileOAuthProvider` implements the MCP SDK's `OAuthClientProvider` over a JSON
+file in `~/.nodgate/oauth/` (mode 0600, keyed by server URL). The SDK does the
+protocol work — discovery, client registration, PKCE, code exchange, refresh.
+`runLogin` runs the browser round trip for `nodgate login`: a one-shot callback
+server on `127.0.0.1`, with the `state` value checked so no other page can feed
+it a code. Inside the gateway the provider has no way to open a browser; when
+tokens cannot be refreshed the connection fails with "run `nodgate login`".
+
+### 3.17 Small shared files
+
+- **`src/home.ts`** — `nodgateHome()`: `~/.nodgate`, or `NODGATE_HOME`.
+- **`src/version.ts`** — `VERSION` and `PACKAGE_NAME`, read from `package.json`.
 
 ---
 
@@ -429,18 +541,23 @@ current count; the real-process e2e runs only with `E2E=1`.
 | `toolguard.test.ts` | tool-definition scanning and fingerprints; pin on first use, poisoned and changed tools, warn/block/off, trust; the gateway hiding a poisoned tool. |
 | `explain.test.ts` | plain-English wording for rules, flags, every kind of outcome, block messages and approval cards. |
 | `audit.test.ts` | insert/query/redaction/rate-count/purge. |
+| `suggest.test.ts` | when a rule is suggested, what it looks like, and that one which reverses an answer or loosens a block is dropped. |
+| `hook.test.ts` | the Claude Code hook: allow/deny/ask/no opinion, the default not applied, unscoped rules never allowing, audit rows, output format. |
+| `oauth.test.ts` | a real OAuth server in-process: login, stored tokens, forged reply rejected, refresh without a browser, expired login asks for a new one. |
+| `shared.test.ts` | shared mode: several clients on one gateway, token and Origin checks, the question going to the client that called, daemon claim/stale file/idle exit, `stop`, the bridge. |
 | `approval.test.ts` | approve/deny/always/timeout + events (fake timers). |
 | `writer.test.ts` | rule appended or inserted at a position, comments preserved. |
 | `rules-doc.test.ts` | Simple-editor rules ↔ YAML round trip keeps servers and comments. |
-| `downstream.test.ts` | real child server: list/call/crash-restart/degraded/timeout; a real HTTP server: headers, rejected credentials. |
+| `downstream.test.ts` | real child server: list/call/crash-restart/degraded/timeout; a real HTTP server: headers, rejected credentials; resources and prompts. |
 | `registry.test.ts` | collision prefixing, resolve, duplicate first-wins. |
-| `gateway.test.ts` | the whole pipeline: allow/deny/approve/secret/injection/rate-limit/fail-closed, where "always" rules land, the audited rule snapshot. |
-| `dashboard.test.ts` | routes, SSE, 404s, Host-guard, CSRF, XSS escaping, policy API, tool alerts. |
+| `gateway.test.ts` | the whole pipeline: allow/deny/approve/secret/injection/rate-limit/fail-closed, where "always" rules land, the audited rule snapshot; approvals asked in the client; several sessions; resources and prompts. |
+| `dashboard.test.ts` | routes, SSE, 404s, Host-guard, CSRF, XSS escaping, policy API, tool alerts, suggestions. |
 | `start.test.ts` | full stack over in-memory transport: hot-reload, teardown, a poisoned server blocked then trusted. |
-| `import.test.ts` | config conversion, remote and unsupported servers, backup-before-swap, idempotent nodgate-skip, launch command. |
-| `e2e/smoke.test.ts` | **real spawned `dist/cli/index.js` gateway** over stdio: list/allow/deny/export. Runs only with `E2E=1`. |
+| `connect.test.ts` | connect and disconnect: moving servers, project-scoped ones, name clashes, the starter policy, backups, running twice, the launch command, the hook entry. |
+| `e2e/smoke.test.ts` | **real spawned `dist/cli/index.js`**: a private gateway over stdio (list/allow/deny/export), and two clients sharing one background gateway that exits when both leave. Runs only with `E2E=1`. |
 | `fixtures/echo-server.mjs` | a tiny real MCP server (tools `echo`/`danger`/`crash`/`slow`) used as a fake downstream in several tests **and** the live demo. |
 | `fixtures/poisoned-server.mjs` | a real MCP server whose `add` tool carries hidden instructions in its description. |
+| `fixtures/library-server.mjs` | a real MCP server with resources (one carrying injected text), a resource template and a prompt. |
 
 ---
 
@@ -495,8 +612,8 @@ You run `nodgate start`. Your agent asks to call `write_file` with
    dashboard.
 
 Had the decision been `approve`, step 4.5 would have paused on
-`approvals.request(...)`, popped a card in the dashboard + an OS toast, and waited
-for your click before doing anything.
+the approval: asked you in the client if it can, popped a card in the dashboard
++ an OS toast, and waited for your answer before doing anything.
 
 ---
 
