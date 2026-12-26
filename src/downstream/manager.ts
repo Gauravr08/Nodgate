@@ -1,6 +1,8 @@
 import { EventEmitter } from "node:events";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
   ToolListChangedNotificationSchema,
   type CallToolResult,
@@ -11,6 +13,23 @@ import type { ServerConfig } from "../config/schema.js";
 export type ServerState = "starting" | "running" | "degraded" | "stopped";
 
 const MAX_RESTARTS = 3;
+
+// The MCP SDK gives up on a request after 60 s. Real tools (scrapers, builds, long
+// queries) run longer, so warden waits 10 minutes unless a server sets `timeout_ms`.
+export const DEFAULT_TOOL_TIMEOUT_MS = 600_000;
+
+function makeTransport(cfg: ServerConfig): Transport {
+  if (cfg.url !== undefined) {
+    return new StreamableHTTPClientTransport(new URL(cfg.url), {
+      requestInit: { headers: cfg.headers ?? {} },
+    });
+  }
+  return new StdioClientTransport({
+    command: cfg.command!,
+    args: cfg.args,
+    env: { ...(process.env as Record<string, string>), ...cfg.env },
+  });
+}
 
 export class DownstreamManager extends EventEmitter {
   private clients = new Map<string, Client>();
@@ -63,7 +82,8 @@ export class DownstreamManager extends EventEmitter {
     if (!client || this.state(name) !== "running") {
       throw new Error(`downstream server "${name}" is ${this.state(name)}`);
     }
-    return (await client.callTool({ name: tool, arguments: args })) as CallToolResult;
+    const timeout = this.servers[name].timeout_ms ?? DEFAULT_TOOL_TIMEOUT_MS;
+    return (await client.callTool({ name: tool, arguments: args }, undefined, { timeout })) as CallToolResult;
   }
 
   private setState(name: string, state: ServerState): void {
@@ -74,11 +94,7 @@ export class DownstreamManager extends EventEmitter {
   private async startOne(name: string): Promise<void> {
     const cfg = this.servers[name];
     this.setState(name, "starting");
-    const transport = new StdioClientTransport({
-      command: cfg.command,
-      args: cfg.args,
-      env: { ...(process.env as Record<string, string>), ...cfg.env },
-    });
+    const transport = makeTransport(cfg);
     const client = new Client({ name: "warden", version: "0.1.0" }, { capabilities: {} });
     await client.connect(transport);
     client.onclose = () => {

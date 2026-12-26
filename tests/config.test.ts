@@ -53,6 +53,65 @@ servers:
   });
 });
 
+describe("remote servers", () => {
+  it("accepts a url server and expands env vars in its url and headers", () => {
+    process.env.TEST_REMOTE_TOKEN = "s3cr3t";
+    process.env.TEST_REMOTE_HOST = "mcp.example.com";
+    const cfg = loadConfig(write(`
+servers:
+  hosted:
+    url: "https://\${TEST_REMOTE_HOST}/mcp"
+    headers: { Authorization: "Bearer \${TEST_REMOTE_TOKEN}" }
+    timeout_ms: 900000
+`));
+    expect(cfg.servers.hosted.url).toBe("https://mcp.example.com/mcp");
+    expect(cfg.servers.hosted.headers).toEqual({ Authorization: "Bearer s3cr3t" });
+    expect(cfg.servers.hosted.timeout_ms).toBe(900000);
+    expect(cfg.servers.hosted.command).toBeUndefined();
+  });
+
+  it("rejects a server with both, or neither, of command and url — naming the server", () => {
+    expect(() => loadConfig(write("servers:\n  x: { command: node, url: \"https://a.example\" }\n")))
+      .toThrowError(/servers\.x: set exactly one of/);
+    expect(() => loadConfig(write("servers:\n  x: { args: [a] }\n"))).toThrowError(/servers\.x: set exactly one of/);
+  });
+
+  it("rejects a url that is not http(s)", () => {
+    expect(() => loadConfig(write("servers:\n  x: { url: \"file:///etc/passwd\" }\n")))
+      .toThrowError(/servers\.x\.url: must start with http/);
+  });
+});
+
+describe("resolveServerEnv: false", () => {
+  it("loads a config whose server tokens are not set in this shell, leaving them unexpanded", () => {
+    const yaml = `
+servers:
+  hosted:
+    url: "https://mcp.example.com/mcp"
+    headers: { Authorization: "Bearer \${WARDEN_NO_SUCH_VAR}" }
+  local: { command: node, env: { K: "\${WARDEN_NO_SUCH_VAR}" } }
+policies:
+  - match: { server: hosted }
+    action: allow
+`;
+    expect(() => loadConfig(write(yaml))).toThrowError(/WARDEN_NO_SUCH_VAR/);
+    const cfg = loadConfig(write(yaml), { resolveServerEnv: false });
+    expect(cfg.policies).toHaveLength(1);
+    expect(cfg.servers.hosted.headers!.Authorization).toBe("Bearer \${WARDEN_NO_SUCH_VAR}");
+  });
+});
+
+describe("scanner.tool_definitions", () => {
+  it("defaults to warn, with or without a scanner block", () => {
+    expect(loadConfig(write("policies: []\n")).scanner.tool_definitions).toBe("warn");
+    expect(loadConfig(write("scanner:\n  allowed_roots: [\"/tmp\"]\n")).scanner.tool_definitions).toBe("warn");
+  });
+  it("accepts block and rejects unknown modes", () => {
+    expect(loadConfig(write("scanner: { tool_definitions: block }\n")).scanner.tool_definitions).toBe("block");
+    expect(() => loadConfig(write("scanner: { tool_definitions: maybe }\n"))).toThrowError(/scanner.tool_definitions/);
+  });
+});
+
 describe("expandHome", () => {
   it("expands ~/", () => {
     expect(expandHome("~/x")).toBe(path.join(homedir(), "x"));

@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 import path from "node:path";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { z } from "zod";
 import { DownstreamManager } from "../src/downstream/manager.js";
 
 const fixture = path.resolve("tests/fixtures/echo-server.mjs");
@@ -35,6 +40,21 @@ describe("DownstreamManager", () => {
     await mgr.stop();
   }, 15000);
 
+  it("gives up on a call that outlives the server's timeout_ms", async () => {
+    const mgr = new DownstreamManager({ echo: { ...servers.echo, timeout_ms: 100 } });
+    await mgr.start();
+    await expect(mgr.callTool("echo", "slow", { ms: 2000 })).rejects.toThrow(/timed out/i);
+    await mgr.stop();
+  });
+
+  it("waits longer than the SDK's own default when no timeout is set", async () => {
+    const mgr = new DownstreamManager(servers);
+    await mgr.start();
+    const res = await mgr.callTool("echo", "slow", { ms: 300 });
+    expect(JSON.stringify(res)).toContain("slept 300");
+    await mgr.stop();
+  });
+
   it("does not restart a server if stop() is called during backoff", async () => {
     const mgr = new DownstreamManager(servers);
     await mgr.start();
@@ -53,4 +73,69 @@ describe("DownstreamManager", () => {
     await new Promise((r) => setTimeout(r, 1500));
     expect(mgr.state("echo")).toBe("stopped");
   }, 20000);
+});
+
+// A real Streamable HTTP MCP server (stateless: one transport per request) that
+// requires a bearer token, standing in for a hosted server such as mcp.example.com.
+function startRemote(token: string): Promise<{ url: string; close: () => Promise<void> }> {
+  const server = http.createServer(async (req, res) => {
+    if (req.headers.authorization !== `Bearer ${token}`) {
+      res.writeHead(401).end();
+      return;
+    }
+    if (req.method !== "POST") {
+      res.writeHead(405).end();
+      return;
+    }
+    const mcp = new McpServer({ name: "remote", version: "0.0.1" });
+    mcp.tool("ping", "Reply with pong", { msg: z.string() }, async ({ msg }) => ({
+      content: [{ type: "text", text: `pong ${msg}` }],
+    }));
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    res.on("close", () => {
+      void transport.close();
+      void mcp.close();
+    });
+    await mcp.connect(transport);
+    await transport.handleRequest(req, res);
+  });
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as AddressInfo;
+      resolve({
+        url: `http://127.0.0.1:${port}/mcp`,
+        close: () => new Promise((r) => {
+          server.closeAllConnections();
+          server.close(() => r());
+        }),
+      });
+    });
+  });
+}
+
+describe("DownstreamManager over HTTP", () => {
+  it("lists and calls tools on a remote server, sending the configured headers", async () => {
+    const remote = await startRemote("t0k");
+    const mgr = new DownstreamManager({
+      remote: { args: [], env: {}, url: remote.url, headers: { Authorization: "Bearer t0k" } },
+    });
+    await mgr.start();
+    expect(mgr.state("remote")).toBe("running");
+    expect((await mgr.listTools("remote")).map((t) => t.name)).toEqual(["ping"]);
+    const res = await mgr.callTool("remote", "ping", { msg: "hi" });
+    expect(JSON.stringify(res)).toContain("pong hi");
+    await mgr.stop();
+    await remote.close();
+  });
+
+  it("marks a remote server degraded when its credentials are rejected", async () => {
+    const remote = await startRemote("t0k");
+    const mgr = new DownstreamManager({
+      remote: { args: [], env: {}, url: remote.url, headers: { Authorization: "Bearer wrong" } },
+    });
+    await mgr.start();
+    expect(mgr.state("remote")).toBe("degraded");
+    await mgr.stop();
+    await remote.close();
+  });
 });

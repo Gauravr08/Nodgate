@@ -20,17 +20,26 @@ export function expandHome(p: string): string {
   return p;
 }
 
-export function loadConfig(configPath: string): WardenConfig {
+export interface LoadOptions {
+  /**
+   * Substitute `${VAR}` in server env/url/headers (default true). Commands that never
+   * connect to a server (export, simulate) pass false, so they work in a shell that
+   * does not have the servers' tokens set.
+   */
+  resolveServerEnv?: boolean;
+}
+
+export function loadConfig(configPath: string, opts: LoadOptions = {}): WardenConfig {
   let raw: string;
   try {
     raw = readFileSync(configPath, "utf8");
   } catch (e) {
     throw new ConfigError(`Cannot read config file ${configPath}: ${(e as Error).message}`);
   }
-  return parseConfigText(raw, configPath);
+  return parseConfigText(raw, configPath, opts);
 }
 
-export function parseConfigText(raw: string, label: string): WardenConfig {
+export function parseConfigText(raw: string, label: string, opts: LoadOptions = {}): WardenConfig {
   let doc: unknown;
   try {
     doc = parse(raw); // yaml lib errors include line:col
@@ -45,8 +54,16 @@ export function parseConfigText(raw: string, label: string): WardenConfig {
     throw new ConfigError(`Invalid config ${label}:\n${issues}`);
   }
   const cfg = parsed.data;
-  for (const server of Object.values(cfg.servers)) {
+  for (const [name, server] of Object.entries(opts.resolveServerEnv === false ? {} : cfg.servers)) {
     for (const [k, v] of Object.entries(server.env)) server.env[k] = expandEnv(v);
+    if (server.url !== undefined) {
+      // Checked after expansion so a url can come from the environment.
+      server.url = expandEnv(server.url);
+      if (!/^https?:\/\//i.test(server.url)) {
+        throw new ConfigError(`Invalid config ${label}:\n  servers.${name}.url: must start with http:// or https://`);
+      }
+    }
+    for (const [k, v] of Object.entries(server.headers ?? {})) server.headers![k] = expandEnv(v);
   }
   cfg.audit.db_path = expandHome(cfg.audit.db_path);
   return cfg;

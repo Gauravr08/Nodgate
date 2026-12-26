@@ -3,11 +3,23 @@ import { z } from "zod";
 export const ActionSchema = z.enum(["allow", "deny", "approve"]);
 export type Action = z.infer<typeof ActionSchema>;
 
-export const ServerConfigSchema = z.object({
-  command: z.string(),
-  args: z.array(z.string()).default([]),
-  env: z.record(z.string(), z.string()).default({}),
-});
+// A downstream server is either a local child process (`command`) or a remote
+// Streamable HTTP endpoint (`url`). One flat object, not a union, so a bad config
+// is reported against a named key instead of zod's generic union error.
+export const ServerConfigSchema = z
+  .object({
+    command: z.string().optional(),
+    args: z.array(z.string()).default([]),
+    env: z.record(z.string(), z.string()).default({}),
+    url: z.string().optional(),
+    headers: z.record(z.string(), z.string()).optional(),
+    timeout_ms: z.number().int().positive().optional(),
+  })
+  .superRefine((s, ctx) => {
+    if ((s.command === undefined) === (s.url === undefined)) {
+      ctx.addIssue({ code: "custom", message: "set exactly one of `command` (local process) or `url` (remote HTTP server)" });
+    }
+  });
 export type ServerConfig = z.infer<typeof ServerConfigSchema>;
 
 export const MatchSchema = z.object({
@@ -36,7 +48,13 @@ export const WardenConfigSchema = z.object({
   defaults: z.object({ action: ActionSchema }).default({ action: "approve" }),
   policies: z.array(PolicyRuleSchema).default([]),
   limits: z.array(LimitRuleSchema).default([]),
-  scanner: z.object({ allowed_roots: z.array(z.string()).optional() }).default({}),
+  scanner: z
+    .object({
+      allowed_roots: z.array(z.string()).optional(),
+      // What to do when a tool's definition looks poisoned or changed since it was pinned.
+      tool_definitions: z.enum(["off", "warn", "block"]).default("warn"),
+    })
+    .default({ tool_definitions: "warn" }),
   approval_timeout_ms: z.number().int().positive().default(120000),
   dashboard: z.object({ port: z.number().int().default(9977) }).default({ port: 9977 }),
   audit: z

@@ -17,4 +17,9 @@ server.tool("crash", "Exit the process shortly after replying", {}, async () => 
   return { content: [{ type: "text", text: "bye" }] };
 });
 
+server.tool("slow", "Reply after a delay", { ms: z.number() }, async ({ ms }) => {
+  await new Promise((r) => setTimeout(r, ms));
+  return { content: [{ type: "text", text: `slept ${ms}` }] };
+});
+
 await server.connect(new StdioServerTransport());
