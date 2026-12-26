@@ -9,6 +9,8 @@ export interface PendingApproval {
   flags: string[];
   createdTs: number;
   phase: "call" | "result";
+  /** Plain-English reason warden is asking, shown on the approval card. */
+  why?: string;
 }
 
 export type ApprovalAction = "approve" | "deny" | "always_allow" | "always_deny";

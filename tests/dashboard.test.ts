@@ -91,7 +91,7 @@ describe("dashboard", () => {
   it("serves filtered audit", async () => {
     audit.insert({
       id: "1", ts: 1, server: "gh", tool: "x", argsJson: "{}", decision: "deny",
-      ruleIndex: null, reason: "matched policy #0", flags: [], forwarded: false, policyDecision: null, approvalActor: null,
+      ruleIndex: null, ruleJson: null, reason: "matched policy #0", flags: [], forwarded: false, policyDecision: null, approvalActor: null,
       approvalMs: null, resultBytes: null, durationMs: 1, error: null,
     });
     const rows = await (await fetch(api("/api/audit?decision=deny"))).json();
@@ -224,7 +224,7 @@ audit: { db_path: ":memory:" }
   const getPolicy = async () => (await fetch(`http://127.0.0.1:${pdash.port}/api/policy`)).json();
   const seed = (id: string, tool: string, decision: string) =>
     pAudit.insert({
-      id, ts: 1, server: "echo", tool, argsJson: "{}", decision, ruleIndex: null, reason: "x",
+      id, ts: 1, server: "echo", tool, argsJson: "{}", decision, ruleIndex: null, ruleJson: null, reason: "x",
       flags: [], forwarded: decision === "allow", policyDecision: decision, approvalActor: null,
       approvalMs: null, resultBytes: null, durationMs: 1, error: null,
     });
@@ -337,7 +337,7 @@ audit: { db_path: ":memory:" }
     seed("1", "write", "allow");
     seed("2", "echo", "allow");
     pAudit.insert({
-      id: "3", ts: 1, server: "unknown", tool: "x", argsJson: "{}", decision: "deny", ruleIndex: null, reason: "x",
+      id: "3", ts: 1, server: "unknown", tool: "x", argsJson: "{}", decision: "deny", ruleIndex: null, ruleJson: null, reason: "x",
       flags: [], forwarded: false, policyDecision: "deny", approvalActor: null, approvalMs: null, resultBytes: null,
       durationMs: 1, error: null,
     });
@@ -438,9 +438,22 @@ audit: { db_path: ":memory:" }
 });
 
 describe("dashboard explainability", () => {
+  it("the audit API adds a plain-English why to each row", async () => {
+    const rule = { match: { tool: "*", args_contain_secret: true }, action: "deny" };
+    audit.insert({
+      id: "w1", ts: 1, server: "apify", tool: "search-actors", argsJson: "{}", decision: "deny",
+      ruleIndex: 0, ruleJson: JSON.stringify(rule), reason: "matched policy #0 (args phase)",
+      flags: ["secret:aws-access-key"], forwarded: false, policyDecision: "deny", approvalActor: null,
+      approvalMs: null, resultBytes: null, durationMs: 1, error: null,
+    });
+    const [row] = await (await fetch(api("/api/audit"))).json();
+    expect(row.reason).toBe("matched policy #0 (args phase)"); // the stored code is still there
+    expect(row.why).toContain("The request contains an AWS access key, which rule 1 (block any tool");
+  });
+
   it("has a Why column driven by the audit reason (escaped)", () => {
     expect(DASHBOARD_HTML).toContain("<th>Why</th>"); // header present
     expect(DASHBOARD_HTML).toContain("r.reason"); // the row renders the persisted reason
-    expect(DASHBOARD_HTML).toContain("esc(r.reason)"); // and escapes it before innerHTML
+    expect(DASHBOARD_HTML).toContain("esc(r.why || r.reason"); // and escapes it before innerHTML
   });
 });

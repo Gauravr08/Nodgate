@@ -5,7 +5,7 @@ import type { PolicyRule, Action } from "../src/config/schema.js";
 
 const rec = (over: Partial<AuditRecord>): AuditRecord => ({
   id: crypto.randomUUID(), ts: Date.now(), server: "fs", tool: "read_file",
-  argsJson: "{}", decision: "allow", ruleIndex: 0, reason: null, flags: [], forwarded: true,
+  argsJson: "{}", decision: "allow", ruleIndex: 0, ruleJson: null, reason: null, flags: [], forwarded: true,
   policyDecision: null, approvalActor: null, approvalMs: null, resultBytes: 1, durationMs: 1, error: null,
   ...over,
 });

@@ -2,7 +2,8 @@ import { CASE_INSENSITIVE_FS, looksLikeAbsolutePath, normalizePath } from "../pa
 
 export const SECRET_PATTERNS: Array<{ flag: string; re: RegExp }> = [
   { flag: "secret:aws-access-key", re: /\bAKIA[0-9A-Z]{16}\b/ },
-  { flag: "secret:github-token", re: /\bgh[pousr]_[A-Za-z0-9]{20,255}\b/ },
+  // classic (ghp_/gho_/...) and fine-grained (github_pat_) tokens
+  { flag: "secret:github-token", re: /\b(?:gh[pousr]_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{22,255})\b/ },
   { flag: "secret:private-key", re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/ },
   { flag: "secret:jwt", re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/ },
   { flag: "secret:slack-token", re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },

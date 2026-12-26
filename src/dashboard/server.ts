@@ -10,6 +10,7 @@ import { applyRulesToText, rulesFromText } from "../policy/rules-doc.js";
 import type { ToolRegistry } from "../registry.js";
 import type { ApprovalAction, ApprovalManager } from "../approval/manager.js";
 import type { AuditStore } from "../audit/store.js";
+import { explainRecord } from "../explain.js";
 import { DASHBOARD_HTML } from "./ui.js";
 
 export interface DashboardHandle {
@@ -242,11 +243,13 @@ export async function startDashboard(
         const ok = deps.approvals.resolve(id, body.action);
         json(res, ok ? 200 : 404, { ok });
       } else if (req.method === "GET" && url.pathname === "/api/audit") {
-        json(res, 200, deps.audit.query({
+        const rows = deps.audit.query({
           server: url.searchParams.get("server") ?? undefined,
           decision: url.searchParams.get("decision") ?? undefined,
           limit: url.searchParams.has("limit") ? Number(url.searchParams.get("limit")) : undefined,
-        }));
+        });
+        // `why` is the plain-English reading of each row's stored reason, rule and flags.
+        json(res, 200, rows.map((r) => ({ ...r, why: explainRecord(r) })));
       } else if (req.method === "GET" && url.pathname === "/api/events") {
         res.writeHead(200, {
           "content-type": "text/event-stream",

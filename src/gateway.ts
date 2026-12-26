@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   CallToolRequestSchema,
@@ -6,15 +7,16 @@ import {
   type CallToolResult,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { WardenConfig } from "./config/schema.js";
+import type { PolicyRule, WardenConfig } from "./config/schema.js";
 import { expandHome } from "./config/load.js";
-import { evaluate, evaluateArgsPhase, evaluateResultPhase, type Decision } from "./policy/engine.js";
+import { decideCall, decideResult, type Decision } from "./policy/engine.js";
 import { globMatch } from "./policy/matcher.js";
-import { appendPolicyRule } from "./policy/writer.js";
+import { insertPolicyRule } from "./policy/writer.js";
 import { scanArgs, scanResult } from "./scanner/index.js";
 import type { AuditStore } from "./audit/store.js";
 import type { ApprovalManager } from "./approval/manager.js";
 import type { ToolRegistry } from "./registry.js";
+import { blockMessage, explainAsk } from "./explain.js";
 
 export interface GatewayDownstream {
   serverNames(): string[];
@@ -31,6 +33,8 @@ export interface GatewayDeps {
   registry: ToolRegistry;
   approvals: ApprovalManager;
   audit: AuditStore;
+  /** Where the dashboard is, once it is up: block messages point the user there. */
+  dashboardUrl?: () => string | undefined;
 }
 
 function errResult(text: string): CallToolResult {
@@ -43,7 +47,7 @@ function byteSize(v: unknown): number {
 
 interface RecordInput {
   server: string; tool: string; args: Record<string, unknown>;
-  decision: string; ruleIndex: number | null; reason: string | null;
+  decision: string; ruleIndex: number | null; rule: PolicyRule | null; reason: string | null;
   policyDecision: string | null; flags: string[]; forwarded: boolean; approvalActor: string | null; approvalMs: number | null;
   startTs: number; resultBytes: number | null; error: string | null;
 }
@@ -95,7 +99,7 @@ export class Gateway {
     } catch (e) {
       const msg = (e as Error).message;
       this.record({
-        server: reached.server, tool: exposedName, args, decision: "deny", ruleIndex: null,
+        server: reached.server, tool: exposedName, args, decision: "deny", ruleIndex: null, rule: null,
         reason: `internal error (${msg})`, policyDecision: null, flags: [], forwarded: reached.forwarded,
         approvalActor: null, approvalMs: null, startTs, resultBytes: null, error: msg,
       });
@@ -111,58 +115,55 @@ export class Gateway {
   ): Promise<CallToolResult> {
     const route = this.deps.registry.resolve(exposedName);
     if (!route) {
-      this.record({
-        server: "unknown", tool: exposedName, args, decision: "deny", ruleIndex: null,
+      return this.blocked({
+        server: "unknown", tool: exposedName, args, decision: "deny", ruleIndex: null, rule: null,
         reason: `unknown tool ${exposedName}`, policyDecision: null, flags: [], forwarded: false,
         approvalActor: null, approvalMs: null, startTs, resultBytes: null, error: null,
       });
-      return errResult(`Blocked by warden: unknown tool ${exposedName}`);
     }
     reached.server = route.server;
 
     const allowedRoots = this.deps.config.scanner.allowed_roots?.map(expandHome);
     const argFlags = scanArgs(args, { allowedRoots });
-    let decision: Decision = evaluate(this.deps.config, {
+    let decision: Decision = decideCall(this.deps.config, {
       server: route.server, tool: route.tool, args, flags: argFlags,
     });
-    if (argFlags.some((f) => f.startsWith("secret:") || f.startsWith("path:"))) {
-      const argsDec = evaluateArgsPhase(this.deps.config, {
-        server: route.server, tool: route.tool, args, flags: argFlags,
-      });
-      if (argsDec && argsDec.action === "deny") {
-        decision = argsDec; // secret/path deny escalates over an earlier allow; never downgrades a deny
-      }
-    }
     let policyDecision: string = decision.action; // verdict before rate limit / human input
     let approvalActor: string | null = null;
     let approvalMs: number | null = null;
 
-    if (decision.action === "allow" && this.overLimit(route.server, route.tool)) {
-      decision = { action: "deny", ruleIndex: null, reason: "rate limit exceeded" };
+    // Any call that could still be forwarded counts against the limit, including one
+    // waiting on a click: checked first, so nobody is asked to approve a call that
+    // would be blocked anyway.
+    if (decision.action !== "deny" && this.overLimit(route.server, route.tool)) {
+      decision = { action: "deny", ruleIndex: null, rule: null, reason: "rate limit exceeded" };
     }
 
     if (decision.action === "approve") {
+      const asked = decision;
       const outcome = await this.deps.approvals.request({
         server: route.server, tool: route.tool, args, flags: argFlags, phase: "call",
+        why: explainAsk({ server: route.server, tool: route.tool, phase: "call", flags: argFlags, ruleIndex: asked.ruleIndex, rule: asked.rule }),
       });
       approvalActor = outcome.actor;
       approvalMs = outcome.waitedMs;
-      if (outcome.always) this.persistAlways(route.server, route.tool, outcome.always);
+      if (outcome.always) {
+        this.persistAlways({ server: route.server, tool: route.tool }, outcome.always, asked.rule);
+      }
       decision = outcome.approved
-        ? { action: "allow", ruleIndex: decision.ruleIndex, reason: "approved by user" }
+        ? { action: "allow", ruleIndex: asked.ruleIndex, rule: asked.rule, reason: "approved by user" }
         : {
-            action: "deny", ruleIndex: decision.ruleIndex,
+            action: "deny", ruleIndex: asked.ruleIndex, rule: asked.rule,
             reason: outcome.actor === "timeout" ? "user did not approve" : "denied by user",
           };
     }
 
     if (decision.action === "deny") {
-      this.record({
+      return this.blocked({
         server: route.server, tool: route.tool, args, decision: "deny",
-        ruleIndex: decision.ruleIndex, reason: decision.reason, policyDecision, flags: argFlags, forwarded: false,
+        ruleIndex: decision.ruleIndex, rule: decision.rule, reason: decision.reason, policyDecision, flags: argFlags, forwarded: false,
         approvalActor, approvalMs, startTs, resultBytes: null, error: null,
       });
-      return errResult(`Blocked by warden: ${decision.reason}`);
     }
 
     let result: CallToolResult;
@@ -172,7 +173,7 @@ export class Gateway {
     } catch (e) {
       this.record({
         server: route.server, tool: route.tool, args, decision: "allow",
-        ruleIndex: decision.ruleIndex, reason: decision.reason, policyDecision, flags: argFlags, forwarded: true,
+        ruleIndex: decision.ruleIndex, rule: decision.rule, reason: decision.reason, policyDecision, flags: argFlags, forwarded: true,
         approvalActor, approvalMs, startTs, resultBytes: null, error: (e as Error).message,
       });
       return errResult(`Tool call failed: ${(e as Error).message}`);
@@ -180,49 +181,69 @@ export class Gateway {
 
     const resultFlags = scanResult(result);
     const allFlags = [...argFlags, ...resultFlags];
-    if (resultFlags.length > 0) {
-      const rdec = evaluateResultPhase(this.deps.config, {
-        server: route.server, tool: route.tool, args, flags: resultFlags,
-      });
-      if (rdec.action === "deny" || rdec.action === "approve") policyDecision = rdec.action;
+    const rdec = decideResult(this.deps.config, {
+      server: route.server, tool: route.tool, args, flags: resultFlags,
+    });
+    if (rdec !== null) {
+      policyDecision = rdec.action;
       let blockedReason: string | null = null;
       if (rdec.action === "deny") {
         blockedReason = `result flagged (${resultFlags.join(", ")})`;
-      } else if (rdec.action === "approve") {
+      } else {
         const outcome = await this.deps.approvals.request({
           server: route.server, tool: route.tool, args, flags: resultFlags, phase: "result",
+          why: explainAsk({ server: route.server, tool: route.tool, phase: "result", flags: resultFlags, ruleIndex: rdec.ruleIndex, rule: rdec.rule }),
         });
         approvalActor = outcome.actor;
         approvalMs = (approvalMs ?? 0) + outcome.waitedMs;
-        if (outcome.always) this.persistAlways(route.server, route.tool, outcome.always);
+        if (outcome.always) {
+          // Scoped to flagged results: an unconditional rule would be skipped by the result phase.
+          this.persistAlways(
+            { server: route.server, tool: route.tool, result_has_injection: true }, outcome.always, rdec.rule,
+          );
+        }
         if (!outcome.approved) blockedReason = `flagged result not approved (${resultFlags.join(", ")})`;
       }
       if (blockedReason !== null) {
-        this.record({
+        return this.blocked({
           server: route.server, tool: route.tool, args, decision: "deny",
-          ruleIndex: rdec.ruleIndex, reason: blockedReason, policyDecision, flags: allFlags, forwarded: true,
+          ruleIndex: rdec.ruleIndex, rule: rdec.rule, reason: blockedReason, policyDecision, flags: allFlags, forwarded: true,
           approvalActor, approvalMs, startTs, resultBytes: byteSize(result), error: null,
         });
-        return errResult(`Blocked by warden: ${blockedReason}`);
       }
     }
 
     this.record({
       server: route.server, tool: route.tool, args, decision: "allow",
-      ruleIndex: decision.ruleIndex, reason: decision.reason, policyDecision, flags: allFlags, forwarded: true,
+      ruleIndex: decision.ruleIndex, rule: decision.rule, reason: decision.reason, policyDecision, flags: allFlags, forwarded: true,
       approvalActor, approvalMs, startTs, resultBytes: byteSize(result), error: null,
     });
     return result;
   }
 
-  private persistAlways(server: string, tool: string, always: "allow" | "deny"): void {
-    const rule = { match: { server, tool }, action: always } as const;
+  /**
+   * Saves an "always" choice as a rule. First match wins, so the rule goes just ahead
+   * of the rule that asked (`asked`) — appended after it, it would never be reached.
+   * It keeps that rule's other conditions (e.g. an `args` path), so it answers only
+   * the calls that rule would have asked about and cannot shadow a later rule for
+   * anything else. When the default asked (no rule matched), the end of the list is
+   * the right place.
+   */
+  private persistAlways(
+    target: { server: string; tool: string; result_has_injection?: true },
+    action: "allow" | "deny",
+    asked: PolicyRule | null,
+  ): void {
+    const rule: PolicyRule = { match: { ...asked?.match, ...target }, action };
+    const policies = this.deps.config.policies;
+    const at = asked === null ? -1 : policies.findIndex((r) => isDeepStrictEqual(r, asked));
     try {
-      appendPolicyRule(this.deps.configPath, rule);
+      insertPolicyRule(this.deps.configPath, rule, at === -1 ? undefined : at);
     } catch (e) {
       console.error(`[warden] failed to persist always-rule: ${(e as Error).message}`);
     }
-    this.deps.config.policies.push(rule);
+    if (at === -1) policies.push(rule);
+    else policies.splice(at, 0, rule);
   }
 
   private overLimit(server: string, tool: string): boolean {
@@ -247,11 +268,18 @@ export class Gateway {
     return false;
   }
 
+  /** Audits a blocked call and builds what the agent is told about it. */
+  private blocked(r: RecordInput): CallToolResult {
+    this.record(r);
+    return errResult(blockMessage(r, this.deps.dashboardUrl?.()));
+  }
+
   private record(r: RecordInput): void {
     try {
       this.deps.audit.insert({
         id: randomUUID(), ts: r.startTs, server: r.server, tool: r.tool,
         argsJson: JSON.stringify(r.args), decision: r.decision, ruleIndex: r.ruleIndex,
+        ruleJson: r.rule === null ? null : JSON.stringify(r.rule),
         reason: r.reason, policyDecision: r.policyDecision, flags: r.flags, forwarded: r.forwarded, approvalActor: r.approvalActor,
         approvalMs: r.approvalMs, resultBytes: r.resultBytes,
         durationMs: Date.now() - r.startTs, error: r.error,

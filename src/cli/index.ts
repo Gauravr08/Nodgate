@@ -3,10 +3,22 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Command, Option } from "commander";
 import { loadConfig } from "../config/load.js";
+import type { WardenConfig } from "../config/schema.js";
 import { AuditStore } from "../audit/store.js";
 import { startGateway, stateFilePath } from "./start.js";
 import { runImport, type ClientKind } from "./import.js";
 import { simulate, formatSimulation } from "../simulate.js";
+
+/** Loads a config for a command that only reads the audit log; a bad file is one clear line, not a stack trace. */
+function loadForAudit(configPath: string): WardenConfig | null {
+  try {
+    return loadConfig(path.resolve(configPath), { resolveServerEnv: false });
+  } catch (e) {
+    console.error(`[warden] ${(e as Error).message}`);
+    process.exitCode = 1;
+    return null;
+  }
+}
 
 const program = new Command();
 program.name("warden").description("Security gateway for MCP tool calls").version("0.1.0");
@@ -57,7 +69,8 @@ program
   .description("Export the audit log as JSONL to stdout")
   .option("--config <path>", "path to warden.yaml", "warden.yaml")
   .action((opts: { config: string }) => {
-    const config = loadConfig(path.resolve(opts.config));
+    const config = loadForAudit(opts.config);
+    if (!config) return;
     const audit = new AuditStore(config.audit.db_path);
     for (const rec of audit.query({ limit: 1_000_000 })) {
       process.stdout.write(JSON.stringify(rec) + "\n");
@@ -76,7 +89,8 @@ program
   .option("--json", "emit the machine-readable simulation result instead of a report", false)
   .option("--limit <n>", "how many recent audit rows to replay", (v) => parseInt(v, 10), 5000)
   .action((opts: { config: string; json: boolean; limit: number }) => {
-    const config = loadConfig(path.resolve(opts.config));
+    const config = loadForAudit(opts.config);
+    if (!config) return;
     const audit = new AuditStore(config.audit.db_path);
     const records = audit.query({ limit: opts.limit });
     audit.close();

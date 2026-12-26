@@ -76,7 +76,10 @@ export async function startGateway(
     await downstream.start();
 
     const registry = new ToolRegistry();
-    const gateway = new Gateway({ config, configPath, downstream, registry, approvals, audit });
+    const gateway = new Gateway({
+      config, configPath, downstream, registry, approvals, audit,
+      dashboardUrl: () => (dash ? `http://127.0.0.1:${dash.port}` : undefined),
+    });
     await gateway.refreshTools();
 
     dash = await startDashboard({ approvals, audit, configPath, registry }, config.dashboard.port);

@@ -7,7 +7,7 @@ import { AuditStore, redactSecrets, type AuditRecord } from "../src/audit/store.
 
 const rec = (over: Partial<AuditRecord>): AuditRecord => ({
   id: crypto.randomUUID(), ts: Date.now(), server: "github", tool: "get_issue",
-  argsJson: "{}", decision: "allow", ruleIndex: 0, reason: "matched policy #0", flags: [], forwarded: true,
+  argsJson: "{}", decision: "allow", ruleIndex: 0, ruleJson: null, reason: "matched policy #0", flags: [], forwarded: true,
   policyDecision: null, approvalActor: null, approvalMs: null, resultBytes: 10, durationMs: 5, error: null,
   ...over,
 });

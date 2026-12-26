@@ -5,6 +5,7 @@ describe("scanArgs secrets", () => {
   it.each([
     [{ key: "AKIAIOSFODNN7EXAMPLE" }, "secret:aws-access-key"],
     [{ tok: "ghp_" + "a1B2".repeat(9) }, "secret:github-token"],
+    [{ tok: "github_pat_" + "11ABCDEFG0".repeat(3) + "_" + "a1B2c3".repeat(8) }, "secret:github-token"],
     [{ pem: "-----BEGIN RSA PRIVATE KEY-----\nMIIB..." }, "secret:private-key"],
     [{ jwt: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U" }, "secret:jwt"],
   ])("flags %o as %s", (args, flag) => {

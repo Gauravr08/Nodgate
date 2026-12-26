@@ -594,6 +594,7 @@ function card(p) {
     '<span class="pill warn">' + esc(phase) + "</span>" +
     '<span class="wait" data-created="' + esc(p.createdTs) + '">' + esc(waitText(p.createdTs)) + "</span></div>" +
     flags +
+    (p.why ? '<p class="help" style="margin-top:var(--s-2)">' + esc(p.why) + "</p>" : "") +
     '<pre class="code">' + esc(JSON.stringify(p.args, null, 2)) + "</pre>" +
     '<div class="actions">' +
     '<button class="btn success" data-act="approve">Approve</button>' +
@@ -637,7 +638,7 @@ const expanded = new Set();
 
 function matchesSearch(r) {
   if (!searchText) return true;
-  const hay = [r.server, r.tool, r.reason || "", r.flags.join(" ")].join(" ").toLowerCase();
+  const hay = [r.server, r.tool, r.why || "", r.reason || "", r.flags.join(" ")].join(" ").toLowerCase();
   return hay.indexOf(searchText) !== -1;
 }
 
@@ -651,7 +652,9 @@ function detailRow(r) {
     items.push(kv("Approval", esc(r.approvalActor) + (r.approvalMs != null ? " after " + esc(r.approvalMs) + " ms" : "")));
   }
   if (r.policyDecision != null) items.push(kv("Policy verdict", '<span class="pill ' + decClass(r.policyDecision) + '">' + esc(r.policyDecision) + "</span>"));
-  if (r.ruleIndex != null) items.push(kv("Rule", "#" + esc(r.ruleIndex)));
+  // The rule as it was when it decided; its position alone goes stale once rules are reordered.
+  if (r.ruleJson) items.push(kv("Rule", '<span class="mono">' + esc(r.ruleJson) + "</span>"));
+  else if (r.ruleIndex != null) items.push(kv("Rule", "#" + esc(r.ruleIndex)));
   if (r.error) items.push(kv("Error", '<span style="color:var(--danger)">' + esc(r.error) + "</span>"));
   return '<tr class="detail"><td colspan="6">' +
     (items.length ? '<div class="kv">' + items.join("") + "</div>" : "") +
@@ -660,7 +663,7 @@ function detailRow(r) {
 
 function auditRow(r) {
   const open = expanded.has(r.id);
-  const why = r.reason ? esc(r.reason) : (r.ruleIndex != null ? "rule #" + esc(r.ruleIndex) : "");
+  const why = esc(r.why || r.reason || (r.ruleIndex != null ? "rule #" + r.ruleIndex : ""));
   const dur = r.durationMs == null ? "" : esc(r.durationMs) + " ms";
   return '<tr class="row" tabindex="0" role="button" aria-expanded="' + open + '" data-id="' + esc(r.id) + '">' +
     '<td class="t" title="' + esc(new Date(r.ts).toLocaleString()) + '">' + esc(ago(r.ts)) + "</td>" +
@@ -956,7 +959,7 @@ function rootsHtml() {
     '<button type="button" class="btn" data-op="addroot">Add</button></div></section>';
 }
 function limitsHtml() {
-  return '<section class="sgroup"><h3>Rate limits</h3><p class="help">Allowed calls beyond this are blocked.</p>' +
+  return '<section class="sgroup"><h3>Rate limits</h3><p class="help">Calls beyond this are blocked, including ones that would have asked you.</p>' +
     rules.limits.map((l, i) =>
       '<div class="card rule" data-k="l" data-i="' + i + '">' + pairHtml("l", i, l.match) +
       '<div class="limit-line"><label for="l' + i + '-max">At most</label>' +

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { evaluate, evaluateResultPhase, evaluateArgsPhase } from "../src/policy/engine.js";
+import { decideCall, decideResult, evaluate, evaluateResultPhase, evaluateArgsPhase } from "../src/policy/engine.js";
 import type { PolicyRule } from "../src/config/schema.js";
 
 const policies: PolicyRule[] = [
@@ -53,5 +53,32 @@ describe("evaluateArgsPhase", () => {
   it("ignores rules without an args_contain_secret condition", () => {
     // rule 0 (echo/echo allow, no secret condition) must never be returned here
     expect(evaluateArgsPhase(cfg, input({ server: "github", tool: "get_issue", flags: [] }))).toBeNull();
+  });
+});
+
+describe("decideCall", () => {
+  it("is the first matching rule when nothing is flagged", () => {
+    expect(decideCall(cfg, input({}))).toMatchObject({ action: "allow", ruleIndex: 0, rule: policies[0] });
+  });
+  it("a secret deny rule overrides an earlier allow", () => {
+    expect(decideCall(cfg, input({ flags: ["secret:jwt"] }))).toMatchObject({ action: "deny", ruleIndex: 2 });
+  });
+  it("a secret rule that does not deny never loosens an earlier verdict", () => {
+    const loose = { policies: [policies[1], { match: { args_contain_secret: true }, action: "allow" as const }], defaults: cfg.defaults };
+    expect(decideCall(loose, input({ tool: "delete_repo", flags: ["secret:jwt"] }))).toMatchObject({ action: "deny", ruleIndex: 0 });
+  });
+});
+
+describe("decideResult", () => {
+  it("is null when the result carries no injection flag", () => {
+    expect(decideResult(cfg, input({ server: "fs", flags: [] }))).toBeNull();
+  });
+  it("asks by default and denies when a result rule says so", () => {
+    expect(decideResult(cfg, input({ flags: ["injection:zero-width"] }))).toMatchObject({ action: "approve", rule: null });
+    expect(decideResult(cfg, input({ server: "fs", flags: ["injection:zero-width"] }))).toMatchObject({ action: "deny", ruleIndex: 3 });
+  });
+  it("is null when a result rule explicitly allows flagged results", () => {
+    const lenient = { policies: [{ match: { result_has_injection: true }, action: "allow" as const }], defaults: cfg.defaults };
+    expect(decideResult(lenient, input({ flags: ["injection:zero-width"] }))).toBeNull();
   });
 });

@@ -1,11 +1,5 @@
 import type { AuditRecord } from "./audit/store.js";
-import {
-  evaluate,
-  evaluateArgsPhase,
-  evaluateResultPhase,
-  type Decision,
-  type PolicyConfig,
-} from "./policy/engine.js";
+import { decideCall, decideResult, type Decision, type PolicyConfig } from "./policy/engine.js";
 
 export interface SimChange {
   server: string;
@@ -52,10 +46,9 @@ function parseArgs(argsJson: string): Record<string, unknown> {
 }
 
 /**
- * Re-decide a single historical call under a proposed policy, mirroring the
- * gateway's policy pipeline (base evaluate -> args-phase secret escalation ->
- * result-phase injection escalation). Rate limits and human approvals are not
- * replayed — an escalation to `approve` is reported as its own outcome.
+ * Re-decide a single historical call under a proposed policy, through the same
+ * `decideCall` / `decideResult` the gateway uses. Rate limits and human approvals
+ * are not replayed — an escalation to `approve` is reported as its own outcome.
  */
 function redecide(cfg: PolicyConfig, r: AuditRecord): Decision {
   const args = parseArgs(r.argsJson);
@@ -63,16 +56,9 @@ function redecide(cfg: PolicyConfig, r: AuditRecord): Decision {
   const resultFlags = r.flags.filter((f) => f.startsWith("injection:"));
   const input = { server: r.server, tool: r.tool, args, flags: argFlags };
 
-  let dec = evaluate(cfg, input);
-  if (argFlags.length > 0) {
-    const argsDec = evaluateArgsPhase(cfg, input);
-    if (argsDec && argsDec.action === "deny") dec = argsDec; // escalate, never downgrade
-  }
-  if (dec.action !== "deny" && resultFlags.length > 0) {
-    const rdec = evaluateResultPhase(cfg, { ...input, flags: resultFlags });
-    if (rdec.action === "deny" || rdec.action === "approve") dec = rdec;
-  }
-  return dec;
+  const dec = decideCall(cfg, input);
+  if (dec.action === "deny") return dec; // never forwarded, so there is no result to judge
+  return decideResult(cfg, { ...input, flags: resultFlags }) ?? dec;
 }
 
 export function simulate(cfg: PolicyConfig, records: AuditRecord[]): SimResult {
