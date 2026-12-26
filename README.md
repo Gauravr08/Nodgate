@@ -6,17 +6,24 @@ warden is a local gateway between your agent (Claude Code, Claude Desktop, Curso
 
 **Zero infrastructure.** One process, one SQLite file, no cloud, no account — runs on your laptop.
 
-## Quickstart (60 seconds)
+## Quickstart
+
+warden is not on npm yet (the `warden` package there is an unrelated project — do not `npx warden`). Run it from a clone:
 
 ```bash
+git clone https://github.com/Gauravr08/Warden.git && cd Warden
+npm install && npm run build
+
 # 1. Generate warden.yaml from your existing client config (dry run first)
-npx warden import --client claude-desktop
+node dist/cli/index.js import --client claude-desktop
 # 2. Apply the swap (timestamped backup is made automatically)
-npx warden import --client claude-desktop --apply
+node dist/cli/index.js import --client claude-desktop --apply
 # 3. Restart your client. Done — every tool call now flows through warden.
 ```
 
-Your client config now has a single MCP server (warden); your original servers live in `warden.yaml`. Open the dashboard (URL printed on startup, default `http://127.0.0.1:9977`) to watch calls and answer approval prompts.
+Your client config now launches this build of warden by absolute path; your original servers live in `warden.yaml`. Open the dashboard (URL printed on startup, default `http://127.0.0.1:9977`) to watch calls and answer approval prompts. In the rest of this README, `warden` means `node dist/cli/index.js` (or run `npm link` once).
+
+`import` migrates local (`command`) servers and remote HTTP (`url`) servers. A server it cannot front (the legacy SSE transport) is left in the client config and reported, because it then bypasses warden.
 
 ## Simulate before you ship
 
@@ -39,7 +46,7 @@ Changed decisions:
   allow -> DENY  fs/read_text_file  — default action
 ```
 
-Every changed call names the new rule that caused it. Add `--json` for a machine-readable result. It reuses the exact same policy engine the live gateway runs — including secret/path and prompt-injection escalation — so the preview matches reality. The dashboard's **Policy** tab does the same thing in the browser: edit `warden.yaml`, click **Preview changes** to see which past calls would change, then **Apply** to save it — warden hot-reloads the new rules with no restart. (Only policies, limits, defaults and scanner are editable there; `servers`, `audit` and `dashboard` stay file-only so a web page can never change which commands warden spawns.) The CLI command remains for scripts and CI. Calls that were rate-limited or decided by a human click are compared by the policy verdict behind them, so replaying an unchanged policy reports zero changes. (Rate limits themselves are time-window dependent and are not simulated.) Pair it with the dashboard's **Why** column, which shows the matched rule/reason for every real call, and you can write policy with confidence instead of guessing.
+Every changed call names the new rule that caused it. Add `--json` for a machine-readable result. It reuses the exact same policy engine the live gateway runs — including secret/path and prompt-injection escalation — so the preview matches reality. The dashboard's **Policy** tab does the same thing in the browser: edit your rules, click **Preview changes** to see which past calls would change, then **Apply** to save it — warden hot-reloads the new rules with no restart. The tab has two modes: **Simple**, a form with plain-language choices (Allow / Ask me / Block) for people who do not write YAML, and **YAML**, the raw file. (Only policies, limits, defaults and scanner are editable there; `servers`, `audit` and `dashboard` stay file-only so a web page can never change which commands warden spawns.) The CLI command remains for scripts and CI. Calls that were rate-limited or decided by a human click are compared by the policy verdict behind them, so replaying an unchanged policy reports zero changes. (Rate limits themselves are time-window dependent and are not simulated.) Pair it with the dashboard's **Why** column, which explains every real call in plain English ("The request contains an AWS access key, which rule 1 blocks"), and you can write policy with confidence instead of guessing. A blocked agent gets the same explanation, plus where the user can change the rule.
 
 ## Policies
 
@@ -65,13 +72,42 @@ limits:
     max_calls_per_hour: 100
 ```
 
-Actions: `allow`, `deny`, `approve` (pause for a click in the dashboard; timeout denies). "Always allow/deny" buttons append rules here for you. Edits hot-reload; invalid edits keep the last good policy.
+Actions: `allow`, `deny`, `approve` (pause for a click in the dashboard; timeout denies). Edits hot-reload; invalid edits keep the last good policy.
+
+"Always allow / Always deny" on an approval card writes a rule for you. If a rule asked, the new rule goes just ahead of it and keeps its conditions, so it takes effect without overriding anything else; if nothing matched (the default asked), it goes at the end. On a *flagged result*, the rule is scoped to flagged results from that tool.
+
+A limit counts every call that could be forwarded — allowed ones and ones waiting for your click — and is checked before warden asks you.
+
+## Servers: local and remote
+
+```yaml
+servers:
+  filesystem:                      # a local child process
+    command: npx
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "~/projects"]
+    env: { SOME_TOKEN: "${SOME_TOKEN}" }
+  hosted:                          # a remote Streamable HTTP server
+    url: "https://mcp.example.com/mcp"
+    headers: { Authorization: "Bearer ${HOSTED_TOKEN}" }
+    timeout_ms: 900000             # optional, per server; default is 10 minutes
+```
+
+`${VAR}` is read from warden's environment, so tokens stay out of the file. Remote servers authenticate with static headers; servers that only offer an OAuth login are not supported yet.
+
+## Tool-definition guard
+
+A tool's description is read by the model on every turn, so a malicious server can hide instructions in it ("tool poisoning"), or ship a clean tool and change it later ("rug pull"). warden pins each tool's definition the first time it sees a clean one, and raises a **Tool alert** in the dashboard when a definition looks like hidden instructions or differs from the pinned version. You read it and click **Trust this version**, or leave it.
+
+```yaml
+scanner:
+  tool_definitions: warn    # off | warn (default: alert, tool stays visible) | block (hidden from the agent until trusted)
+```
 
 ## Threat model — honest version
 
-**Stops:** unvetted MCP servers doing destructive/out-of-scope things silently; credentials wandering out through tool args; rate-runaway agents; known prompt-injection shapes in tool results reaching your agent unreviewed; "what did the agent actually do?" (audit log with redaction).
+**Stops:** unvetted MCP servers doing destructive/out-of-scope things silently; credentials wandering out through tool args; rate-runaway agents; known prompt-injection shapes in tool results reaching your agent unreviewed; known tool-poisoning shapes in tool descriptions, and any silent change to a tool you already use (in `block` mode; `warn` only tells you); "what did the agent actually do?" (audit log with redaction).
 
-**Does not stop:** a sophisticated injection crafted to evade regex heuristics; a malicious server abusing access you explicitly allowed; anything outside MCP (the agent's own shell access, network, etc.). Scanning is defense-in-depth, not a guarantee. Give risky servers `approve`-by-default policies, not `allow`.
+**Does not stop:** a sophisticated injection crafted to evade regex heuristics; a malicious server abusing access you explicitly allowed; anything outside MCP (the agent's own shell access, network, etc.). Scanning is defense-in-depth, not a guarantee, and its detection and false-positive rates have not been measured against a public benchmark yet. Only tools are proxied: a server's resources and prompts are not exposed through warden. Give risky servers `approve`-by-default policies, not `allow`.
 
 ## How warden fits with your client's permissions
 

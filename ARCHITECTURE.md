@@ -15,11 +15,13 @@ the *code*.
 warden is a **single Node.js process** that sits in the middle of the road
 between an AI agent (Claude Code, Cursor, Claude Desktop…) and every **MCP
 server** that agent uses. The agent is configured to talk to exactly one MCP
-server: warden. warden spawns the *real* MCP servers as child processes behind
-it, and forwards tool calls — but only after each call passes through a
-**pipeline**: scan the arguments → check policy → maybe pause for human approval
-→ forward to the real server → scan the result → write to an audit log. A small
-web dashboard on `127.0.0.1` shows pending approvals and the audit trail.
+server: warden. warden connects to the *real* MCP servers behind it — local ones
+as child processes, remote ones over HTTP — and forwards tool calls, but only
+after each call passes through a **pipeline**: scan the arguments → check policy →
+maybe pause for human approval → forward to the real server → scan the result →
+write to an audit log. Before the agent even sees a tool, its **definition** is
+vetted too. A small web dashboard on `127.0.0.1` shows pending approvals, tool
+alerts and the audit trail, and edits the policy.
 
 Everything else in the repo is one of those pipeline stages, the plumbing that
 wires them together, or tests.
@@ -27,8 +29,8 @@ wires them together, or tests.
 ```
         ┌─────────────────────────── warden process ───────────────────────────┐
 Agent ──┤ frontend (MCP server)  →  GATEWAY PIPELINE  →  downstream manager ─────┤──→ real MCP servers
-(stdio) │                              │  │  │  │                                 │      (child procs)
-        │                    scanner  policy approval audit                       │
+(stdio) │        ↑                     │  │  │  │                                 │   (child procs / HTTP)
+        │   tool guard        scanner  policy approval audit                      │
         │                              │                                          │
         │                        dashboard (127.0.0.1 http + SSE) ← you click     │
         └───────────────────────────────────────────────────────────────────────┘
@@ -40,7 +42,7 @@ Agent ──┤ frontend (MCP server)  →  GATEWAY PIPELINE  →  downstream ma
 
 | File | What it is |
 |------|-----------|
-| `package.json` | Project manifest. Scripts: `build` (tsc), `test` (vitest, e2e excluded), `test:e2e` (real spawned-process test), `dev` (run CLI via tsx). `bin.warden` → `dist/cli/index.js`, so `npx warden` works after build. Node ≥ 20, ESM (`"type": "module"`). |
+| `package.json` | Project manifest. Scripts: `build` (tsc), `test` (vitest, e2e excluded), `test:e2e` (real spawned-process test), `dev` (run CLI via tsx). `bin.warden` → `dist/cli/index.js`. Node ≥ 20, ESM (`"type": "module"`). **Not published:** the `warden` name on npm belongs to an unrelated package. |
 | `tsconfig.json` | TypeScript config. `strict: true`, `module: NodeNext` (so relative imports inside `src/` end in `.js`), compiles `src/` → `dist/`. |
 | `vitest.config.ts` | Test runner config. Includes `tests/**/*.test.ts`; **excludes `tests/e2e/**` unless `E2E=1`** is set (so the normal `npm test` stays fast and the real-process test only runs on demand). |
 | `.gitignore` | Ignores `node_modules/`, `dist/`, `*.tsbuildinfo`. |
@@ -52,29 +54,36 @@ Agent ──┤ frontend (MCP server)  →  GATEWAY PIPELINE  →  downstream ma
 
 ## 3. `src/` — the implementation
 
-Each subfolder is one responsibility. Files are deliberately small (the biggest,
-`gateway.ts`, is ~260 lines) so each one holds a single idea.
+Each subfolder is one responsibility, and files are deliberately small so each
+one holds a single idea. The one exception is `dashboard/ui.ts`, which is the
+whole browser page in a single string.
 
 ### 3.1 `src/config/` — reading `warden.yaml`
 
 The single source of truth for warden's behavior is one YAML file. This folder
 turns that file into validated, typed objects.
 
-- **`schema.ts`** (49 lines) — Zod schemas + TypeScript types for the whole config:
+- **`schema.ts`** — Zod schemas + TypeScript types for the whole config:
   `WardenConfig`, `ServerConfig`, `PolicyRule`, `LimitRule`, `Match`, and the
   `Action = "allow" | "deny" | "approve"` union. Every field's default lives here
   (e.g. `defaults.action` = `"approve"`, `dashboard.port` = `9977`,
-  `approval_timeout_ms` = `120000`, `audit.retention_days` = `30`). If a config
-  key isn't in these schemas, it's rejected.
-- **`load.ts`** (49 lines) — `loadConfig(path)` reads the YAML, parses it, validates
+  `approval_timeout_ms` = `120000`, `audit.retention_days` = `30`,
+  `scanner.tool_definitions` = `"warn"`).
+  A `ServerConfig` is either a local process (`command`, `args`, `env`) or a
+  remote server (`url`, `headers`), plus an optional `timeout_ms`; exactly one of
+  `command` / `url` must be set. It is one flat object rather than a union so a
+  bad entry is reported against a named key.
+- **`load.ts`** — `loadConfig(path)` reads the YAML, parses it, validates
   it against the schema, and throws a readable `ConfigError` on any problem
   (YAML syntax error with line/column, schema violation naming the bad path, or
   an unset environment variable). Also exports two helpers reused everywhere:
-  `expandEnv(s)` (substitutes `${VAR}` from the environment) and `expandHome(p)`
-  (expands a leading `~` to the home directory).
-  `parseConfigText(raw, label)` is the YAML-parse + schema-validate + env/home
-  expansion step, split out of `loadConfig` so the dashboard can validate
-  *unsaved* text with identical errors.
+  `expandEnv(s)` (substitutes `${VAR}` from the environment; applied to a server's
+  `env` values, `url` and `headers`) and `expandHome(p)` (expands a leading `~`).
+  `parseConfigText(raw, label)` is the YAML-parse + schema-validate + expansion
+  step, split out of `loadConfig` so the dashboard can validate *unsaved* text
+  with identical errors. Both take `{ resolveServerEnv: false }` to skip the
+  server `${VAR}` substitution; `export` and `simulate` use it, so they run in a
+  shell that does not have the servers' tokens set.
 
 ### 3.1b `src/paths.ts` — shared path normalization
 
@@ -93,69 +102,123 @@ bypass).
 Given a tool call, decide `allow` / `deny` / `approve`. Pure logic, no I/O — which
 is why it's the most heavily unit-tested part.
 
-- **`matcher.ts`** (35 lines) — the two matching primitives.
+- **`matcher.ts`** — the two matching primitives.
   `globMatch(pattern, value)` (glob match, with `"*"` short-circuiting to "match
   anything") and `argsMatch(patternObj, args)` (matches dot-path keys into the
-  call's arguments — string values are glob-matched after `~`/backslash
-  normalization, everything else is exact equality). Built on the `picomatch`
-  library.
-- **`engine.ts`** (66 lines) — the rulebook evaluator. Three exports:
-  - `evaluate(cfg, input)` → `Decision` — walks `policies` top to bottom,
-    **first match wins**, falls back to `defaults.action` if nothing matches.
-  - `evaluateArgsPhase(cfg, input)` → `Decision | null` — considers **only** rules
-    carrying an `args_contain_secret` condition. The gateway uses this to
-    **escalate** a decision to `deny` when a secret/path flag is present, so a
-    broad `allow` can never leak a secret regardless of rule order.
-  - `evaluateResultPhase(cfg, input)` → `Decision` — the mirror image for the
-    *result* side: considers only rules with `result_has_injection`; if a tool's
-    result is flagged for prompt-injection, this decides deny/approve (default:
-    escalate to human approval).
-  A `Decision` is `{ action, ruleIndex, reason }` — `reason` is what the user
-  sees in a `Blocked by warden: …` message.
-- **`writer.ts`** (14 lines) — `appendPolicyRule(configPath, rule)`. When you click
-  "Always allow" / "Always deny" in the dashboard, this appends a matching rule to
-  the end of the `policies` list in `warden.yaml`, **preserving your comments**
-  (uses the `yaml` library's Document API, not a dumb re-serialize).
+  call's arguments — string values are glob-matched after path normalization,
+  everything else is exact equality). Built on the `picomatch` library.
+- **`engine.ts`** — the rulebook evaluator.
+  - `decideCall(cfg, input)` → `Decision` — **the** verdict on a call before it
+    is forwarded: first match wins, then a deny rule on secret/path flags
+    overrides an earlier allow (never downgrades a deny).
+  - `decideResult(cfg, input)` → `Decision | null` — the verdict on a returned
+    result given its injection flags: `deny` or `approve` (the default when
+    flagged), or `null` when the result may pass.
+  The gateway and `simulate` both decide through these two functions, so a
+  preview cannot drift from what the live gateway does. They are built from three
+  lower-level functions that are also exported: `evaluate` (first match wins,
+  else `defaults.action`), `evaluateArgsPhase` (only rules with
+  `args_contain_secret`) and `evaluateResultPhase` (only rules with
+  `result_has_injection`).
+  A `Decision` is `{ action, ruleIndex, rule, reason }` — `rule` is the matched
+  rule itself, captured at decision time because an index goes stale when rules
+  are reordered; `reason` is what the user sees in a `Blocked by warden: …`
+  message.
+- **`writer.ts`** — `insertPolicyRule(configPath, rule, index?)`. Adds a rule to
+  `policies` in `warden.yaml`, **preserving your comments** (uses the `yaml`
+  library's Document API, not a dumb re-serialize). With an `index` the rule goes
+  before the rule at that position; otherwise at the end. Used by the "Always
+  allow / Always deny" buttons.
+- **`rules-doc.ts`** — the bridge between the dashboard's Simple editor and the
+  YAML file. `rulesFromText(text)` extracts the editable part of a config as JSON
+  (`EditableRules`: `defaults`, `policies`, `limits`, `allowed_roots`);
+  `applyRulesToText(currentText, rules)` validates that JSON and merges it back
+  into the YAML document, leaving `servers`, `audit`, `dashboard` and comments in
+  untouched sections alone, and following the file's existing flow style.
 
 ### 3.3 `src/scanner/` — the sniffers
 
 Heuristic detectors. Honest about being heuristics (see the README threat model).
 
-- **`secrets.ts`** (69 lines) — scans **outbound** arguments. `scanArgs(args, opts)`
-  returns a list of flags: `secret:aws-access-key`, `secret:github-token`,
-  `secret:private-key`, `secret:jwt`, `secret:slack-token`, `secret:high-entropy`
-  (via a Shannon-entropy check), and `path:outside-roots` (absolute paths outside
-  the configured `scanner.allowed_roots`). If the args can't even be
-  JSON-serialized it fails **closed** with `secret:unserializable`. Also exports
-  `SECRET_PATTERNS` (reused by the audit log for redaction) and `shannonEntropy`.
-- **`injection.ts`** (18 lines) — scans **inbound** results. `scanResult(result)`
+- **`secrets.ts`** — scans **outbound** arguments. `scanArgs(args, opts)`
+  returns a list of flags: `secret:aws-access-key`, `secret:github-token` (classic
+  and fine-grained `github_pat_`), `secret:private-key`, `secret:jwt`,
+  `secret:slack-token`, `secret:high-entropy` (via a Shannon-entropy check), and
+  `path:outside-roots` (absolute paths outside the configured
+  `scanner.allowed_roots`). If the args can't even be JSON-serialized it fails
+  **closed** with `secret:unserializable`. Also exports `SECRET_PATTERNS` (reused
+  by the audit log for redaction) and `shannonEntropy`.
+- **`injection.ts`** — scans **inbound** results. `scanResult(result)`
   returns `injection:*` flags for known prompt-injection shapes: override phrases
   ("ignore previous instructions"), system-prompt-looking text, hidden HTML
   comment instructions, zero-width Unicode, large base64 blobs, ANSI escapes.
-- **`index.ts`** (2 lines) — barrel that re-exports `scanArgs`, `scanResult`,
-  `SECRET_PATTERNS`, `shannonEntropy` so the gateway imports from one place.
+- **`tools.ts`** — scans **tool definitions**. `scanToolDefinition(tool)` runs the
+  injection patterns over the description and parameter docs and adds two
+  tool-poisoning ones: `tool:hidden-instruction` (`<IMPORTANT>`-style tags, "do
+  not tell the user") and `tool:sensitive-file` (references to `~/.ssh`,
+  `.aws/credentials`, `mcp.json`, …). `fingerprintTool(tool)` is a sha256 of the
+  definition that is stable across key order.
+- **`index.ts`** — barrel that re-exports the above so the gateway imports from
+  one place.
+
+### 3.3b `src/toolguard.ts` — vetting tools before the agent sees them
+
+`ToolGuard` is trust-on-first-use for tool definitions. `inspect(server, tools)`
+is called with each server's tool list and returns the tools the agent may see:
+
+- a definition matching its pinned fingerprint passes;
+- a never-seen, unflagged definition is **pinned** and passes;
+- a never-trusted definition that is flagged (`suspicious`), or one that differs
+  from its pin (`changed`), becomes a `ToolAlert`. In mode `warn` the tool still
+  passes; in `block` it is withheld, so the agent never reads the description.
+
+`trust(server, tool)` pins the version behind an open alert. The guard emits one
+`"alert"` event per bad version (not per refresh). Pins live in the `tool_pins`
+table of the audit database, so they survive restarts. The mode is read from the
+live config (`scanner.tool_definitions`: `off` / `warn` / `block`).
+
+### 3.3c `src/explain.ts` — saying why, in plain English
+
+The audit `reason` is a short stable code (`matched policy #2`,
+`rate limit exceeded`). This module turns a decision — that code plus the rule
+and the scanner flags — into sentences people can read:
+
+- `describeRule(rule)` → "block any tool when the request contains a secret…",
+  "ask before apify › call-actor"; `describeFlags(flags)` → "an AWS access key".
+- `explain(r)` / `explainRecord(auditRow)` → why a call ended the way it did. The
+  dashboard's **Why** column is this text.
+- `blockMessage(r, dashboardUrl)` → what the agent is told when a call is
+  blocked: the explanation plus what the user can do (change the rule, open the
+  dashboard to approve, wait out a limit). A blocked *reply* says the tool
+  already ran.
+- `explainAsk(...)` → the line on an approval card saying why warden is asking.
+
+Rules are numbered from 1 in this text, like the Simple editor's rule cards.
 
 ### 3.4 `src/audit/` — the notebook
 
-- **`store.ts`** (128 lines) — `AuditStore`, a thin wrapper over a SQLite database
+- **`store.ts`** — `AuditStore`, a thin wrapper over a SQLite database
   (`better-sqlite3`) at `~/.warden/audit.db`. One row per tool call: timestamp,
-  server, tool, redacted args, decision, matched rule (`rule_index`), the decision
-  `reason`, scanner flags, whether it was forwarded, approval actor + latency,
-  result size, duration, error.
+  server, tool, redacted args, decision, matched rule (`rule_index` and
+  `rule_json`, the rule as it was when it decided), the decision `reason`,
+  scanner flags, whether it was forwarded, approval actor + latency, result size,
+  duration, error.
   Methods: `insert`, `query(filter)` (newest-first, used by the dashboard and
   `warden export`), `countForwardedSince` / `forwardedToolsSince` (used for rate
-  limiting), `purgeOlderThan` (retention), `close`. `redactSecrets(text)` replaces
-  any `SECRET_PATTERNS` match with `[REDACTED:<flag>]` **before** anything is
-  written — secrets never hit disk in cleartext (pattern-matched ones, at least).
+  limiting), `toolPin` / `pinTool` (the tool guard's pins), `purgeOlderThan`
+  (retention), `close`. `redactSecrets(text)` replaces any `SECRET_PATTERNS` match
+  with `[REDACTED:<flag>]` **before** anything is written — secrets never hit disk
+  in cleartext (pattern-matched ones, at least).
   It also stores `policy_decision`: the policy verdict before rate limiting and
   human input (`null` if policy never ran), used by `simulate`.
   The constructor runs a backward-compatible `migrate()` that `ALTER TABLE`s in
-  the `reason` and `policy_decision` columns when opening an `audit.db` written by an older version, so
-  existing databases keep working without a manual rebuild.
+  the `reason`, `policy_decision` and `rule_json` columns when opening an
+  `audit.db` written by an older version, so existing databases keep working
+  without a manual rebuild.
 
 ### 3.5 `src/approval/` — the human gate
 
-- **`manager.ts`** (66 lines) — `ApprovalManager` (an `EventEmitter`). When the
+- **`manager.ts`** — `ApprovalManager` (an `EventEmitter`). When the
   pipeline needs a human, it calls `request(...)`, which returns a Promise that
   stays unresolved until either you decide in the dashboard or the timeout fires.
   - `request(input)` → emits a `"pending"` event (the dashboard and the OS-toast
@@ -168,16 +231,21 @@ Heuristic detectors. Honest about being heuristics (see the README threat model)
 
 ### 3.6 `src/downstream/` — the real MCP servers
 
-- **`manager.ts`** (115 lines) — `DownstreamManager` (an `EventEmitter`). Reads the
-  `servers:` block, spawns each real MCP server as a **stdio child process** using
-  the official MCP SDK `Client` + `StdioClientTransport`. Tracks state per server
-  (`starting` / `running` / `degraded` / `stopped`), **auto-restarts on crash**
-  with exponential backoff (max 3), and re-emits `toolsChanged` when a downstream
-  server's tool list changes. `listTools(name)` and `callTool(name, tool, args)`
-  are how the gateway reaches the real servers. If a server won't start, it goes
-  `degraded` and its tools error — **the other servers are unaffected**.
+- **`manager.ts`** — `DownstreamManager` (an `EventEmitter`). Reads the
+  `servers:` block and connects to each real MCP server with the official MCP SDK
+  `Client`: a `command` server is spawned as a **stdio child process**
+  (`StdioClientTransport`), a `url` server is reached over **Streamable HTTP**
+  (`StreamableHTTPClientTransport`, sending the configured `headers`). Tracks
+  state per server (`starting` / `running` / `degraded` / `stopped`),
+  **auto-restarts on crash** with exponential backoff (max 3), and re-emits
+  `toolsChanged` when a downstream server's tool list changes. `listTools(name)`
+  and `callTool(name, tool, args)` are how the gateway reaches the real servers.
+  `callTool` waits `timeout_ms` (default `DEFAULT_TOOL_TIMEOUT_MS`, 10 minutes —
+  the SDK's own default of 60 s is too short for real tools). If a server won't
+  start, it goes `degraded` and its tools error — **the other servers are
+  unaffected**.
 
-### 3.7 `src/registry.ts` (38 lines) — the tool phone book
+### 3.7 `src/registry.ts` — the tool phone book
 
 - `ToolRegistry` — aggregates every downstream server's tools into one list the
   agent sees. Keeps original tool names when they're unique; when two servers both
@@ -185,49 +253,56 @@ Heuristic detectors. Honest about being heuristics (see the README threat model)
   so there's no ambiguity. `resolve(exposedName)` maps the name the agent used
   back to `{ server, originalTool }` so the gateway knows where to route the call.
   On a duplicate exposed name it keeps the first and warns (deterministic, never
-  silently drops).
+  silently drops). `catalog()` lists server → tool names for the dashboard's
+  Simple editor.
 
-### 3.8 `src/gateway.ts` (261 lines) — the pipeline (the heart)
+### 3.8 `src/gateway.ts` — the pipeline (the heart)
 
 This is where everything meets. `Gateway` owns an MCP `Server` (the *frontend* the
 agent connects to) and wires the request handlers:
 
-- `ListToolsRequestSchema` → returns `registry.list()`.
+- `ListToolsRequestSchema` → returns `registry.list()`. The registry is filled by
+  `refreshTools()`, which passes each server's tools through the `ToolGuard`
+  first. `trustTool(server, tool)` accepts an alerted tool and refreshes.
 - `CallToolRequestSchema` → runs **`callTool(name, args)`**, the pipeline:
 
   1. **Resolve** the exposed tool name to a real `{ server, tool }` (unknown →
      `deny`, "unknown tool", audited).
   2. **Scan args** → `scanArgs` produces flags.
-  3. **Evaluate policy** → `evaluate(...)` gives the base decision.
-  4. **Secret escalation** → if secret/path flags are present, `evaluateArgsPhase`
-     can raise `allow` → `deny` (never downgrades).
-  5. **Rate limit** → if an `allow` would exceed a configured
-     `max_calls_per_hour` (glob-aware, aggregated across matching tools), convert
-     to `deny`.
-  6. **Approval** → if the decision is `approve`, `await approvals.request(...)`;
-     block until you click or it times out. "Always" choices persist a rule via
-     `writer.ts`.
-  7. **Forward** → `downstream.callTool(...)` (only now is the call marked
+  3. **Decide** → `decideCall(...)`: the first matching rule, with a secret/path
+     deny rule overriding an earlier allow.
+  4. **Rate limit** → if the call could still be forwarded (verdict `allow` *or*
+     `approve`) and would exceed a configured `max_calls_per_hour` (glob-aware,
+     aggregated across matching tools), convert to `deny` — before asking anyone.
+  5. **Approval** → if the decision is `approve`, `await approvals.request(...)`;
+     block until you click or it times out. "Always" choices persist a rule (see
+     below).
+  6. **Forward** → `downstream.callTool(...)` (only now is the call marked
      `forwarded: true` in the audit record).
-  8. **Scan result** → `scanResult`; if flagged, `evaluateResultPhase` may block
-     or escalate to a second approval.
-  9. **Audit** → write the row. Return the result — or a `Blocked by warden: …`
-     error if any stage denied.
+  7. **Scan result** → `scanResult`, then `decideResult(...)` may block it or
+     escalate to a second approval.
+  8. **Audit** → write the row. Return the result — or a `Blocked by warden: …`
+     error (worded by `blockMessage`) if any stage denied.
   The whole thing is wrapped so **any thrown error fails closed** (denies +
   audits). A downstream *tool* failing (not warden's fault) is reported distinctly
   as `Tool call failed: …` with `decision: allow, forwarded: true`, so the audit
   trail stays honest about who decided what.
 
-### 3.9 `src/simulate.ts` (120 lines) — dry-run against your history
+**Where an "always" rule goes** (`persistAlways`). First match wins, so position
+is precedence. If a rule asked, the new rule is inserted just ahead of it and
+inherits its other conditions (e.g. an `args` path), so it answers exactly the
+calls that rule would have asked about and cannot shadow a later rule. If the
+default asked (nothing matched), it is appended. A choice made on a *flagged
+result* gets `result_has_injection: true`, because the result phase ignores rules
+without that condition.
 
-`simulate(cfg, records)` replays **recorded
-audit rows** against a **proposed** config and reports which past calls would
-change decision. `redecide` mirrors the gateway's policy pipeline exactly, calling
-the same engine functions — `evaluate` (base, first match wins), then
-`evaluateArgsPhase` (secret/path escalation; **deny only, never downgrades**) and
-`evaluateResultPhase` (injection escalation) — so the preview matches what the
-live gateway would decide. Rate limits and human clicks are **not** replayed; an
-escalation to `approve` is reported as its own outcome.
+### 3.9 `src/simulate.ts` — dry-run against your history
+
+`simulate(cfg, records)` replays **recorded audit rows** against a **proposed**
+config and reports which past calls would change decision. `redecide` calls the
+same `decideCall` / `decideResult` the gateway uses, so the preview matches what
+the live gateway would decide. Rate limits and human clicks are **not** replayed;
+an escalation to `approve` is reported as its own outcome.
 
 It compares **policy verdict to policy verdict**, not final outcome. The audit
 `decision` column is the outcome *after* rate limiting and human clicks, so a call
@@ -248,38 +323,48 @@ that `warden simulate` prints; `--json` emits the raw `SimResult` instead.
 
 ### 3.10 `src/dashboard/` — the localhost UI
 
-- **`server.ts`** (132 lines) — `startDashboard(deps, port)`. A plain Node `http`
+- **`server.ts`** — `startDashboard(deps, port)`. A plain Node `http`
   server **bound to `127.0.0.1` only** (never network-exposed), with an
   anti-DNS-rebinding **Host-header guard** (rejects non-loopback Host). Routes:
   `GET /` (the page), `GET /api/health`, `GET /api/pending`, `POST /api/pending/:id`
-  (approve/deny), `GET /api/audit` (filterable), `GET /api/events`
-  (Server-Sent Events stream that pushes `pending`/`resolved`/`warning` live).
+  (approve/deny), `GET /api/audit` (filterable; each row carries a plain-English
+  `why` from `explainRecord`), `GET /api/tools/alerts` and
+  `POST /api/tools/trust` (the tool guard), `GET /api/events` (Server-Sent Events
+  stream that pushes `pending`/`resolved`/`warning` live).
   Auto-increments the port if the preferred one is busy. `close()` tears down
   listeners and open SSE connections.
   With `deps.configPath` set (the CLI always sets it) it also serves the Policy
-  editor: `GET /api/policy` (`{yaml, hash}` — sha256 of the file text),
-  `POST /api/policy/preview` (parse with `parseConfigText`, return
-  `simulate()` over the last 5000 audit rows), and `POST /api/policy/apply`
-  (409 if `hash` is stale; 400 if the YAML is invalid or if `servers`, `audit`,
-  `dashboard` or `approval_timeout_ms` differ from the file on disk — a page must
-  never change which commands warden spawns; otherwise atomic write via
-  `<path>.tmp` + rename, which the existing `watchPolicies` hot-reloads).
+  editor: `GET /api/policy` (`{yaml, hash, rules, catalog}` — `hash` is the sha256
+  of the file text, `rules` the Simple-mode JSON, `catalog` the known
+  servers/tools), `POST /api/policy/preview` (run `simulate()` over the last 5000
+  audit rows), `POST /api/policy/render` (Simple-mode rules → YAML) and
+  `/api/policy/parse` (YAML → rules) for switching modes, and
+  `POST /api/policy/apply`. Preview and apply accept either `{yaml}` or `{rules}`.
+  Apply returns 409 if `hash` is stale, and 400 if the YAML is invalid or if
+  `servers`, `audit`, `dashboard` or `approval_timeout_ms` differ from the file on
+  disk — a page must never change which commands warden spawns. It writes the
+  file **in place** (not tmp + rename: `fs.watch` follows the inode on
+  Linux/macOS, so a rename would silently stop hot-reload), and the existing
+  `watchPolicies` picks the change up.
   **CSRF guard on every POST route:** `content-type` must be `application/json`
   (forces a CORS preflight for cross-origin pages) and, if an `Origin` header is
   present, it must be `http://127.0.0.1:<port>` or `http://localhost:<port>`;
   otherwise 403. Request bodies are capped at 1 MB (413).
-- **`ui.ts`** (102 lines) — `DASHBOARD_HTML`, the entire single-page UI as one
-  self-contained string (no external CSS/JS/CDN). Vanilla JS: renders the pending
-  cards (Approve / Deny / Always allow / Always deny) and the audit table, whose
-  **Why** column shows each call's decision reason (the `reason`, falling back to
-  `rule #n`). A second **Policy** tab holds the YAML editor (edit → Preview
-  changes → Apply; Apply stays disabled until the *current* text has been
-  previewed), and a dismissible banner surfaces SSE `warning` events (e.g. a
-  broken manual edit). Refreshes on SSE events and every 5s. **All untrusted values are
-  HTML-escaped** before insertion (fixed XSS — a malicious tool arg can't run
-  script in your dashboard).
+- **`ui.ts`** — `DASHBOARD_HTML`, the entire single-page UI as one
+  self-contained string (no external CSS/JS/CDN; because it is a template
+  literal, the script inside avoids backticks, `${` and backslashes). Vanilla JS.
+  The **Live** tab renders tool alerts (description, flags, "Trust this version"),
+  the pending cards (Approve / Deny / Always allow / Always deny) and the audit
+  table, whose **Why** column shows each call's decision reason and whose detail
+  row shows the rule that decided. The **Policy** tab has two editors — **Simple**
+  (rule cards in plain language: Allow / Ask me / Block) and **YAML** — sharing
+  one Edit → Preview → Apply flow; Apply stays disabled until the *current*
+  content has been previewed. A dismissible banner surfaces SSE `warning` events
+  (a broken manual edit, a new tool alert). Refreshes on SSE events and every 5s.
+  **All untrusted values are HTML-escaped** before insertion (a malicious tool
+  arg or description can't run script in your dashboard).
 
-### 3.11 `src/notify.ts` (13 lines) — the OS toast
+### 3.11 `src/notify.ts` — the OS toast
 
 - `notifyPending(p)` — fires a native OS notification (via `node-notifier`) when a
   call needs approval, so you notice without staring at the browser tab.
@@ -287,7 +372,7 @@ that `warden simulate` prints; `--json` emits the raw `SimResult` instead.
 
 ### 3.12 `src/cli/` — the command-line entry
 
-- **`index.ts`** (97 lines) — the `commander` program. Subcommands:
+- **`index.ts`** — the `commander` program. Subcommands:
   - `warden start --config warden.yaml` — the main event: builds the whole stack
     and runs it.
   - `warden simulate [--config <path>] [--json] [--limit <n>]` — replays recent
@@ -297,21 +382,28 @@ that `warden simulate` prints; `--json` emits the raw `SimResult` instead.
   - `warden export --config …` — dumps the audit log as JSONL to **stdout**
     (data on stdout, because that subcommand isn't the MCP channel).
   - `warden import --client <kind>` — migrate a client config (see below).
-- **`start.ts`** (122 lines) — `startGateway(configPath, frontendTransport?)`, the
-  wiring layer. Constructs audit + approvals + downstream + registry + gateway +
-  dashboard, wires `notifyPending` to the approval `"pending"` event, starts a
-  retention purge timer, and connects the frontend transport (real stdio by
-  default; the tests inject an in-memory transport). Also `watchPolicies(...)`,
-  which watches `warden.yaml` and **hot-reloads** policy changes into the live
-  config (keeping the last-good version if you save a broken file), and
-  `stateFilePath()` (`~/.warden/state.json`, overridable via `WARDEN_STATE_FILE`).
-  On startup failure it tears down everything it already allocated.
-- **`import.ts`** (81 lines) — the migration helpers. `buildWardenYaml(clientCfg)`
-  turns an existing `mcpServers` block (Claude Desktop / Claude Code / Cursor)
-  into a `warden.yaml`; `swapToWarden(...)` rewrites the client config to point at
-  a single `warden` entry; `runImport(opts)` ties it together and (with `--apply`)
-  backs up the original before swapping. Skips any server literally named
-  `warden` so re-importing can't nest warden inside itself.
+- **`start.ts`** — `startGateway(configPath, frontendTransport?)`, the
+  wiring layer. Constructs audit + approvals + downstream + registry + tool guard
+  + gateway + dashboard, wires `notifyPending` to the approval `"pending"` event
+  and tool alerts to stderr and the dashboard banner, starts a retention purge
+  timer, and connects the frontend transport (real stdio by default; the tests
+  inject an in-memory transport). Also `watchPolicies(...)`, which watches
+  `warden.yaml` and **hot-reloads** `policies`, `limits`, `defaults` and `scanner`
+  into the live config (keeping the last-good version if you save a broken file),
+  and `stateFilePath()` (`~/.warden/state.json`, overridable via
+  `WARDEN_STATE_FILE`). On startup failure it tears down everything it already
+  allocated.
+- **`import.ts`** — the migration helpers. `partitionServers(clientCfg)` splits an
+  existing `mcpServers` block (Claude Desktop / Claude Code / Cursor) into servers
+  warden can front (local `command`, remote HTTP `url`) and ones it cannot (the
+  legacy SSE transport). `buildWardenYaml` writes the former into a `warden.yaml`;
+  `swapToWarden` rewrites the client config to a single `warden` entry plus any
+  unsupported servers, which are kept rather than dropped. `selfLaunch` is how the
+  client is told to start warden: **this installation, by absolute path** — never
+  `npx warden`, which would run whatever package holds that name. `runImport`
+  ties it together and (with `--apply`) backs up the original before swapping.
+  Skips any server literally named `warden` so re-importing can't nest warden
+  inside itself.
 
 **Import surface note:** stdout is the MCP protocol channel. Every human log in
 the whole codebase goes to `console.error` (stderr). The deliberate stdout writers
@@ -327,23 +419,28 @@ current count; the real-process e2e runs only with `E2E=1`.
 | Test file | Proves |
 |-----------|--------|
 | `smoke.test.ts` | toolchain runs. |
-| `config.test.ts` | config loads, defaults apply, bad YAML/schema/env errors are readable. |
+| `config.test.ts` | config loads, defaults apply, bad YAML/schema/env errors are readable; remote-server and tool-guard settings. |
+| `paths.test.ts` | path normalization: `~`, backslashes, `..`, drive roots, case. |
 | `matcher.test.ts` | glob + dot-path arg matching, including bare `*`. |
-| `engine.test.ts` | first-match-wins, args-phase secret escalation, result-phase. |
+| `engine.test.ts` | first-match-wins, args-phase secret escalation, result-phase, `decideCall` / `decideResult`. |
 | `simulate.test.ts` | replay under a proposed policy: unchanged/now-denied/now-allowed/now-approval, secret + injection escalation, report format. |
 | `secrets.test.ts` | each secret flag fires; path boundary; unserializable guard. |
 | `injection.test.ts` | each injection flag fires; quiet on normal text. |
+| `toolguard.test.ts` | tool-definition scanning and fingerprints; pin on first use, poisoned and changed tools, warn/block/off, trust; the gateway hiding a poisoned tool. |
+| `explain.test.ts` | plain-English wording for rules, flags, every kind of outcome, block messages and approval cards. |
 | `audit.test.ts` | insert/query/redaction/rate-count/purge. |
 | `approval.test.ts` | approve/deny/always/timeout + events (fake timers). |
-| `writer.test.ts` | rule appended to end, comments preserved. |
-| `downstream.test.ts` | real child server: list/call/crash-restart/degraded. |
+| `writer.test.ts` | rule appended or inserted at a position, comments preserved. |
+| `rules-doc.test.ts` | Simple-editor rules ↔ YAML round trip keeps servers and comments. |
+| `downstream.test.ts` | real child server: list/call/crash-restart/degraded/timeout; a real HTTP server: headers, rejected credentials. |
 | `registry.test.ts` | collision prefixing, resolve, duplicate first-wins. |
-| `gateway.test.ts` | the whole pipeline: allow/deny/approve/secret/injection/rate-limit/fail-closed. |
-| `dashboard.test.ts` | routes, SSE, 404s, Host-guard, XSS escaping. |
-| `start.test.ts` | full stack over in-memory transport + hot-reload. |
-| `import.test.ts` | config conversion, backup-before-swap, idempotent warden-skip. |
+| `gateway.test.ts` | the whole pipeline: allow/deny/approve/secret/injection/rate-limit/fail-closed, where "always" rules land, the audited rule snapshot. |
+| `dashboard.test.ts` | routes, SSE, 404s, Host-guard, CSRF, XSS escaping, policy API, tool alerts. |
+| `start.test.ts` | full stack over in-memory transport: hot-reload, teardown, a poisoned server blocked then trusted. |
+| `import.test.ts` | config conversion, remote and unsupported servers, backup-before-swap, idempotent warden-skip, launch command. |
 | `e2e/smoke.test.ts` | **real spawned `dist/cli/index.js` gateway** over stdio: list/allow/deny/export. Runs only with `E2E=1`. |
-| `fixtures/echo-server.mjs` | a tiny real MCP server (tools `echo`/`danger`/`crash`) used as a fake downstream in several tests **and** the live demo. |
+| `fixtures/echo-server.mjs` | a tiny real MCP server (tools `echo`/`danger`/`crash`/`slow`) used as a fake downstream in several tests **and** the live demo. |
+| `fixtures/poisoned-server.mjs` | a real MCP server whose `add` tool carries hidden instructions in its description. |
 
 ---
 
@@ -355,24 +452,27 @@ current count; the real-process e2e runs only with `E2E=1`.
 - **`driver.mjs`** — pretends to be an AI agent. Spawns the real built warden,
   connects as an MCP client, and makes four calls (list → echo/approve →
   danger/deny → secret/deny) with pauses so you can watch the dashboard.
-- **`warden-fs.yaml`** — the real-world demo: warden in front of the official
-  filesystem MCP server, which is given the whole sandbox while the policy allows
-  writes only under `allowed/`.
-- **`fs-driver.mjs`** — the agent driver for the filesystem demo. Proves warden
-  (not the server) blocks an out-of-scope write and a secret-bearing write, while
-  allowing an in-scope one.
+- **`warden-fs.yaml`** — the real-world demo, as a **template**: warden in front
+  of the official filesystem MCP server, which is given the whole sandbox while
+  the policy allows writes only under `allowed/`. `__SANDBOX__` stands for the
+  sandbox path.
+- **`fs-driver.mjs`** — the agent driver for the filesystem demo. Fills the
+  template in for this machine (written to the gitignored
+  `demo/fs-sandbox/warden-fs.yaml`), then proves warden (not the server) blocks an
+  out-of-scope write and a secret-bearing write, while allowing an in-scope one.
 
 ---
 
 ## 6. `docs/` — the paper trail
 
-- `docs/superpowers/specs/2026-07-05-warden-mcp-gateway-design.md` — the approved
+- `docs/superpowers/specs/2026-07-05-warden-mcp-gateway-design.md` — the original
   design spec (architecture, policy semantics, error handling, the secret-deny
-  precedence decision).
+  precedence decision). The other files in `specs/` are the design notes for each
+  later feature. They record what was decided at the time; where they differ from
+  this file, the code and this file are current.
 - `docs/superpowers/plans/2026-07-05-warden-mcp-gateway.md` — the 16-task
-  implementation plan every piece was built from (TDD, step by step).
-- `docs/superpowers/FOLLOWUPS.md` — the honest backlog: non-blocking issues and
-  v2 ideas surfaced during the build and the final code review.
+  implementation plan the first version was built from (TDD, step by step).
+- `docs/superpowers/FOLLOWUPS.md` — the honest backlog: known gaps and next ideas.
 
 ---
 
@@ -385,13 +485,14 @@ You run `warden start`. Your agent asks to call `write_file` with
 2. **Registry** resolves `write_file` → `{ server: "filesystem", tool: "write_file" }`.
 3. **Scanner** (`secrets.ts`) sees `/etc/hosts` is outside your `allowed_roots` →
    flag `path:outside-roots`.
-4. **Policy** (`engine.ts`): your rules allow `filesystem/write_file` only under
-   `~/projects/**`, so base decision is… whatever matched. Then
-   `evaluateArgsPhase` sees the `path:` flag and a `deny`-on-secret rule →
-   **escalates to deny**.
-5. **Audit** (`store.ts`) records: deny, the flag, `forwarded: false`.
-6. **Frontend** returns `Blocked by warden: matched policy #… (args phase)` to the
-   agent. The file is never touched. You see the blocked call in the dashboard.
+4. **Policy** (`engine.ts`, `decideCall`): your rules allow `filesystem/write_file`
+   only under `~/projects/**`, so the first match is… whatever matched. Then the
+   `path:` flag meets a `deny`-on-secret rule → **escalates to deny**.
+5. **Audit** (`store.ts`) records: deny, the flag, the rule, `forwarded: false`.
+6. **Frontend** returns `Blocked by warden: The request contains a file path
+   outside the allowed folders, which rule … blocks. …` to the agent. The file is
+   never touched. You see the blocked call, with the same sentence, in the
+   dashboard.
 
 Had the decision been `approve`, step 4.5 would have paused on
 `approvals.request(...)`, popped a card in the dashboard + an OS toast, and waited
@@ -401,7 +502,7 @@ for your click before doing anything.
 
 ## 8. Where to start reading if you're new
 
-1. `src/gateway.ts` — read `callTool`; it names every stage in order.
+1. `src/gateway.ts` — read `pipeline`; it names every stage in order.
 2. `src/policy/engine.ts` — the decision logic those stages call.
 3. `src/config/schema.ts` — the shape of everything.
 4. `demo/driver.mjs` + `demo/warden.yaml` — see it move.
