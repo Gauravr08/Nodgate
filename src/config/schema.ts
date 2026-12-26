@@ -14,10 +14,16 @@ export const ServerConfigSchema = z
     url: z.string().optional(),
     headers: z.record(z.string(), z.string()).optional(),
     timeout_ms: z.number().int().positive().optional(),
+    // For a remote server that uses OAuth (`nodgate login <name>`). Both are optional:
+    // most servers register the client themselves and name their own scopes.
+    oauth: z.object({ client_id: z.string().optional(), scope: z.string().optional() }).optional(),
   })
   .superRefine((s, ctx) => {
     if ((s.command === undefined) === (s.url === undefined)) {
       ctx.addIssue({ code: "custom", message: "set exactly one of `command` (local process) or `url` (remote HTTP server)" });
+    }
+    if (s.oauth !== undefined && s.url === undefined) {
+      ctx.addIssue({ code: "custom", path: ["oauth"], message: "only a remote server (`url`) can use oauth" });
     }
   });
 export type ServerConfig = z.infer<typeof ServerConfigSchema>;
@@ -56,6 +62,8 @@ export const NodgateConfigSchema = z.object({
     })
     .default({ tool_definitions: "warn" }),
   approval_timeout_ms: z.number().int().positive().default(120000),
+  // Also ask inside the client (MCP elicitation) when it supports that; the dashboard can always answer.
+  approval_in_client: z.boolean().default(true),
   dashboard: z.object({ port: z.number().int().default(9977) }).default({ port: 9977 }),
   audit: z
     .object({

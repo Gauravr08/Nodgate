@@ -91,19 +91,20 @@ export function explain(r: Explainable): string {
     return `The tool ran, but its reply contained ${flaggedReply}, which ${rule ?? "the policy"} blocks. The reply was withheld.`;
   }
   if (reason.startsWith("flagged result not approved")) {
-    const how = r.approvalActor === "timeout" ? "nobody approved it in time" : "it was rejected in the dashboard";
+    const how = r.approvalActor === "timeout" ? "nobody approved it in time" : "the user rejected it";
     return `The tool ran, but its reply contained ${flaggedReply} and ${how}. The reply was withheld.`;
   }
 
   const asked = rule ? `${rule} asks first` : `no rule covers ${target}, so the default is to ask`;
-  if (reason === "approved by user") return withReplyNote(`Approved in the dashboard (${asked}).`, r, resultFlags);
-  if (reason === "denied by user") return `Denied in the dashboard (${asked}).`;
+  if (reason === "approved by user") return withReplyNote(`The user approved it (${asked}).`, r, resultFlags);
+  if (reason === "denied by user") return `The user denied it (${asked}).`;
   if (reason === "user did not approve") return `Nobody approved it in time, so it was denied (${asked}).`;
 
   if (reason === "default action") {
     const what = r.decision === "allow" ? "allow it" : "block it";
     return withReplyNote(`No rule covers ${target}, so the default applies: ${what}.`, r, resultFlags);
   }
+  if (r.decision === "ask") return `Left to the client's own permission prompt (${rule ?? "a rule"} asks first).`;
   if (rule !== null && reason.startsWith("matched policy")) {
     // "(args phase)" marks a secret rule even on old rows that carry no rule snapshot.
     const secretRule = r.rule?.match.args_contain_secret === true || reason.includes("(args phase)");
@@ -117,7 +118,7 @@ export function explain(r: Explainable): string {
 
 function withReplyNote(text: string, r: Explainable, resultFlags: string[]): string {
   if (r.decision !== "allow" || resultFlags.length === 0 || r.approvalActor !== "user") return text;
-  return `${text} Its reply contained ${describeFlags(resultFlags)} and was approved in the dashboard.`;
+  return `${text} Its reply contained ${describeFlags(resultFlags)} and the user approved it.`;
 }
 
 export function explainRecord(r: AuditRecord): string {

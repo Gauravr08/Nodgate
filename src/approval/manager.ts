@@ -36,8 +36,13 @@ export class ApprovalManager extends EventEmitter {
   }
 
   request(input: Omit<PendingApproval, "id" | "createdTs">): Promise<ApprovalOutcome> {
+    return this.open(input).outcome;
+  }
+
+  /** Like `request`, but also hands back the record, so the caller can offer a second way to answer it. */
+  open(input: Omit<PendingApproval, "id" | "createdTs">): { record: PendingApproval; outcome: Promise<ApprovalOutcome> } {
     const record: PendingApproval = { ...input, id: randomUUID(), createdTs: Date.now() };
-    return new Promise((resolve) => {
+    const outcome = new Promise<ApprovalOutcome>((resolve) => {
       const timer = setTimeout(() => {
         this.pending.delete(record.id);
         this.emit("resolved", { id: record.id, approved: false });
@@ -47,6 +52,7 @@ export class ApprovalManager extends EventEmitter {
       this.pending.set(record.id, { record, resolve, timer });
       this.emit("pending", record);
     });
+    return { record, outcome };
   }
 
   resolve(id: string, action: ApprovalAction): boolean {

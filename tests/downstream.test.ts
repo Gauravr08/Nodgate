@@ -113,6 +113,31 @@ function startRemote(token: string): Promise<{ url: string; close: () => Promise
   });
 }
 
+describe("DownstreamManager resources and prompts", () => {
+  const library = { command: process.execPath, args: [path.resolve("tests/fixtures/library-server.mjs")], env: {} };
+
+  it("reports what a server offers, and lists, reads and fetches from it", async () => {
+    const mgr = new DownstreamManager({ ...servers, library });
+    await mgr.start();
+    try {
+      expect(mgr.offers("library", "resources")).toBe(true);
+      expect(mgr.offers("library", "prompts")).toBe(true);
+      expect(mgr.offers("echo", "resources")).toBe(false); // a tools-only server
+      expect(mgr.offers("echo", "prompts")).toBe(false);
+
+      expect((await mgr.listResources("library")).map((r) => r.uri)).toEqual(["library://catalog", "library://planted"]);
+      expect((await mgr.listResourceTemplates("library")).map((t) => t.uriTemplate)).toEqual(["library://book/{title}"]);
+      expect((await mgr.readResource("library", "library://book/Dune")).contents[0].text).toBe("The full text of Dune");
+      expect((await mgr.listPrompts("library")).map((p) => p.name)).toEqual(["recommend"]);
+      const prompt = await mgr.getPrompt("library", "recommend", { genre: "sci-fi" });
+      expect(JSON.stringify(prompt.messages)).toContain("Recommend a sci-fi book");
+    } finally {
+      await mgr.stop();
+    }
+    expect(mgr.offers("library", "resources")).toBe(false); // nothing is offered once stopped
+  });
+});
+
 describe("DownstreamManager over HTTP", () => {
   it("lists and calls tools on a remote server, sending the configured headers", async () => {
     const remote = await startRemote("t0k");

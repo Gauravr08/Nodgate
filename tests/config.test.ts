@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import path from "node:path";
-import { loadConfig, ConfigError, expandHome } from "../src/config/load.js";
+import { loadConfig, ConfigError, expandHome, parseConfigText } from "../src/config/load.js";
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), "nodgate-")); });
@@ -116,5 +116,19 @@ describe("expandHome", () => {
   it("expands ~/", () => {
     expect(expandHome("~/x")).toBe(path.join(homedir(), "x"));
     expect(expandHome("/abs/x")).toBe("/abs/x");
+  });
+});
+
+describe("NODGATE_HOME", () => {
+  it("moves the default audit log, and leaves an explicit path alone", () => {
+    const prev = process.env.NODGATE_HOME;
+    process.env.NODGATE_HOME = path.join(tmpdir(), "nodgate-elsewhere");
+    try {
+      expect(parseConfigText("servers: {}\n", "t").audit.db_path).toBe(path.join(tmpdir(), "nodgate-elsewhere", "audit.db"));
+      expect(parseConfigText("servers: {}\naudit: { db_path: /data/a.db }\n", "t").audit.db_path).toBe("/data/a.db");
+    } finally {
+      if (prev === undefined) delete process.env.NODGATE_HOME;
+      else process.env.NODGATE_HOME = prev;
+    }
   });
 });

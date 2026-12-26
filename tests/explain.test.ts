@@ -55,8 +55,8 @@ describe("explain", () => {
   it("human decisions say who decided and why they were asked", () => {
     const base = { tool: "call-actor", ruleIndex: 3, rule: askRule };
     expect(explain(row({ ...base, decision: "allow", reason: "approved by user", approvalActor: "user" })))
-      .toBe("Approved in the dashboard (rule 4 (ask before apify › call-actor) asks first).");
-    expect(explain(row({ ...base, reason: "denied by user", approvalActor: "user" }))).toMatch(/^Denied in the dashboard/);
+      .toBe("The user approved it (rule 4 (ask before apify › call-actor) asks first).");
+    expect(explain(row({ ...base, reason: "denied by user", approvalActor: "user" }))).toMatch(/^The user denied it/);
     expect(explain(row({ tool: "call-actor", reason: "user did not approve", approvalActor: "timeout" })))
       .toBe("Nobody approved it in time, so it was denied (no rule covers apify › call-actor, so the default is to ask).");
   });
@@ -75,7 +75,7 @@ describe("explain", () => {
       server: "web", tool: "fetch", decision: "allow", reason: "matched policy #0", ruleIndex: 0, rule: allow,
       flags: ["injection:zero-width"], approvalActor: "user",
     }));
-    expect(text).toBe("Allowed by rule 1 (allow web › fetch). Its reply contained invisible characters and was approved in the dashboard.");
+    expect(text).toBe("Allowed by rule 1 (allow web › fetch). Its reply contained invisible characters and the user approved it.");
   });
 
   it("rate limits, unknown tools and old rows without a rule snapshot all read sensibly", () => {

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
+import { nodgateHome } from "../home.js";
 import path from "node:path";
 import { parse } from "yaml";
 import { NodgateConfigSchema, type NodgateConfig } from "./schema.js";
@@ -65,6 +66,9 @@ export function parseConfigText(raw: string, label: string, opts: LoadOptions = 
     }
     for (const [k, v] of Object.entries(server.headers ?? {})) server.headers![k] = expandEnv(v);
   }
-  cfg.audit.db_path = expandHome(cfg.audit.db_path);
+  // The default follows NODGATE_HOME, so a relocated home keeps its audit log with it.
+  cfg.audit.db_path = cfg.audit.db_path === "~/.nodgate/audit.db"
+    ? path.join(nodgateHome(), "audit.db")
+    : expandHome(cfg.audit.db_path);
   return cfg;
 }
