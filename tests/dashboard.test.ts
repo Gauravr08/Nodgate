@@ -509,3 +509,62 @@ describe("dashboard tool alerts", () => {
     expect(DASHBOARD_HTML).toContain("Trust this version");
   });
 });
+
+describe("dashboard suggested rules", () => {
+  const BASE = `# keep me
+servers: {}
+defaults: { action: approve }
+policies:
+  - match: { args_contain_secret: true }
+    action: deny
+`;
+  let cfgPath: string;
+
+  beforeEach(async () => {
+    await dash.close();
+    cfgPath = path.join(mkdtempSync(path.join(tmpdir(), "nodgate-sug-")), "nodgate.yaml");
+    writeFileSync(cfgPath, BASE);
+    dash = await startDashboard({ approvals, audit, configPath: cfgPath }, 0);
+    for (let i = 0; i < 3; i++) {
+      audit.insert({
+        id: `a${i}`, ts: 100 + i, server: "apify", tool: "call-actor", argsJson: "{}", decision: "allow",
+        ruleIndex: null, ruleJson: null, reason: "approved by user", policyDecision: "approve", flags: [],
+        forwarded: true, approvalActor: "user", approvalMs: 500, resultBytes: 1, durationMs: 1, error: null,
+      });
+    }
+  });
+
+  const apply = (headers: Record<string, string>, id: string) =>
+    fetch(api("/api/suggestions/apply"), { method: "POST", headers, body: JSON.stringify({ id }) });
+
+  it("lists a suggestion, writes it to the file keeping comments, then stops suggesting it", async () => {
+    const [s] = (await (await fetch(api("/api/suggestions"))).json()) as { id: string; saves: number }[];
+    expect(s.saves).toBe(3);
+
+    expect((await apply({ "content-type": "text/plain" }, s.id)).status).toBe(403); // CSRF guard
+    expect(readFileSync(cfgPath, "utf8")).toBe(BASE);
+
+    expect((await apply({ "content-type": "application/json" }, s.id)).status).toBe(200);
+    const text = readFileSync(cfgPath, "utf8");
+    expect(text).toContain("# keep me");
+    expect(text).toMatch(/server: apify[\s\S]*tool: call-actor[\s\S]*action: allow/);
+
+    expect(await (await fetch(api("/api/suggestions"))).json()).toEqual([]);
+    expect((await apply({ "content-type": "application/json" }, s.id)).status).toBe(404);
+  });
+
+  it("has nothing to suggest without a config file, or with one that does not parse", async () => {
+    writeFileSync(cfgPath, "policies: [ {");
+    expect(await (await fetch(api("/api/suggestions"))).json()).toEqual([]);
+    await dash.close();
+    dash = await startDashboard({ approvals, audit }, 0);
+    expect((await fetch(api("/api/suggestions"))).status).toBe(404);
+  });
+
+  it("the page renders suggestion text escaped, with add and dismiss buttons", () => {
+    expect(DASHBOARD_HTML).toContain('id="suggest"');
+    expect(DASHBOARD_HTML).toContain("esc(s.text)");
+    expect(DASHBOARD_HTML).toContain("Add rule");
+    expect(DASHBOARD_HTML).toContain("Not now");
+  });
+});

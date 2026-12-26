@@ -210,3 +210,55 @@ describe("watchPolicies", () => {
     stop();
   }, 15000);
 });
+
+describe("startGateway with a server that has resources and prompts", () => {
+  it("passes them through, audits them, and holds a planted resource for approval", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "nodgate-l-"));
+    const dbPath = path.join(dir, "audit.db").replace(/\\/g, "/");
+    const library = path.resolve("tests/fixtures/library-server.mjs").replace(/\\/g, "/");
+    const configPath = path.join(dir, "nodgate.yaml");
+    writeFileSync(configPath, `
+servers:
+  library:
+    command: ${JSON.stringify(process.execPath)}
+    args: [${JSON.stringify(library)}]
+defaults: { action: deny }
+approval_timeout_ms: 200
+dashboard: { port: 0 }
+audit: { db_path: ${JSON.stringify(dbPath)} }
+`);
+    const prevStateEnv = process.env.NODGATE_STATE_FILE;
+    process.env.NODGATE_STATE_FILE = path.join(dir, "state.json");
+    try {
+      const [clientT, serverT] = InMemoryTransport.createLinkedPair();
+      const running = await startGateway(configPath, serverT);
+      const client = new Client({ name: "t", version: "0" }, { capabilities: {} });
+      await client.connect(clientT);
+
+      // the default is deny, yet a read goes through: nobody is asked about user-driven reads
+      expect((await client.listResources()).resources.map((r) => r.name)).toEqual(["catalog", "planted"]);
+      expect((await client.readResource({ uri: "library://catalog" })).contents[0].text).toBe("Dune\nEmma");
+      expect((await client.readResource({ uri: "library://book/Emma" })).contents[0].text).toBe("The full text of Emma");
+      const prompt = await client.getPrompt({ name: "recommend", arguments: { genre: "gothic" } });
+      expect(JSON.stringify(prompt.messages)).toContain("Recommend a gothic book");
+      // ...while the tool on the same server is still under the default
+      expect(JSON.stringify(await client.callTool({ name: "count", arguments: {} }))).toContain("Blocked by nodgate");
+
+      // the planted resource is held, and withheld when nobody approves it
+      await expect(client.readResource({ uri: "library://planted" })).rejects.toThrow(/nobody approved it in time/);
+
+      await client.close();
+      await running.close();
+
+      const audit = new AuditStore(dbPath);
+      const rows = audit.query().reverse().map((r) => `${r.tool} ${r.decision}`);
+      expect(rows).toEqual([
+        "resources/read allow", "resources/read allow", "prompts/get allow", "count deny", "resources/read deny",
+      ]);
+      audit.close();
+    } finally {
+      if (prevStateEnv === undefined) delete process.env.NODGATE_STATE_FILE;
+      else process.env.NODGATE_STATE_FILE = prevStateEnv;
+    }
+  }, 30000);
+});

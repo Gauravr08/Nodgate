@@ -12,6 +12,8 @@ import type { ApprovalAction, ApprovalManager } from "../approval/manager.js";
 import type { AuditStore } from "../audit/store.js";
 import type { ToolAlert } from "../toolguard.js";
 import { explainRecord } from "../explain.js";
+import { insertPolicyRule } from "../policy/writer.js";
+import { suggestRules, type Suggestion } from "../suggest.js";
 import { DASHBOARD_HTML } from "./ui.js";
 
 export interface DashboardHandle {
@@ -88,6 +90,12 @@ function policyPreview(deps: DashboardDeps, configPath: string, b: Record<string
   } catch (e) {
     return { status: 400, body: { ok: false, error: (e as Error).message } };
   }
+}
+
+// Suggestions are worked out from the file, not the live config: the file is what a new rule is written to.
+function suggestions(deps: DashboardDeps, configPath: string): Suggestion[] {
+  const cfg = parseConfigText(readFileSync(configPath, "utf8"), "nodgate.yaml", { resolveServerEnv: false });
+  return suggestRules(cfg, deps.audit.query({ limit: 5000 }));
 }
 
 function catalog(deps: DashboardDeps): { servers: Record<string, string[]> } {
@@ -176,6 +184,8 @@ export interface DashboardDeps {
   registry?: ToolRegistry;
   /** Open tool-definition alerts, and the action that accepts one. */
   tools?: { alerts(): ToolAlert[]; trust(server: string, tool: string): Promise<boolean> };
+  /** The gateway's MCP-over-HTTP entry point, served at /mcp when the gateway is shared. It does its own authentication. */
+  mcp?: (req: http.IncomingMessage, res: http.ServerResponse) => Promise<void>;
 }
 
 export async function startDashboard(
@@ -201,6 +211,11 @@ export async function startDashboard(
     }
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
+      if (url.pathname === "/mcp") {
+        if (deps.mcp) await deps.mcp(req, res);
+        else json(res, 404, { error: "not found" });
+        return;
+      }
       if (req.method === "POST" && !csrfOk(req, (server.address() as AddressInfo).port)) {
         json(res, 403, { ok: false, error: "forbidden: JSON content-type and same-origin required" });
         req.resume();
@@ -233,11 +248,20 @@ export async function startDashboard(
       } else if (configPath && req.method === "POST" && url.pathname === "/api/policy/apply") {
         const out = policyApply(configPath, await readJson(req));
         json(res, out.status, out.body);
+      } else if (configPath && req.method === "GET" && url.pathname === "/api/suggestions") {
+        let list: Suggestion[] = [];
+        try { list = suggestions(deps, configPath); } catch { /* unparsable file: nothing to suggest against */ }
+        json(res, 200, list);
+      } else if (configPath && req.method === "POST" && url.pathname === "/api/suggestions/apply") {
+        const b = await readJson(req);
+        const s = suggestions(deps, configPath).find((x) => x.id === b.id);
+        if (s) insertPolicyRule(configPath, s.rule, s.index ?? undefined);
+        json(res, s ? 200 : 404, s ? { ok: true, rule: s.rule } : { ok: false, error: "that suggestion no longer applies" });
       } else if (req.method === "GET" && url.pathname === "/") {
         res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
         res.end(DASHBOARD_HTML);
       } else if (req.method === "GET" && url.pathname === "/api/health") {
-        json(res, 200, { ok: true, pid: process.pid });
+        json(res, 200, { ok: true, pid: process.pid, config: deps.configPath ?? null });
       } else if (req.method === "GET" && url.pathname === "/api/pending") {
         json(res, 200, deps.approvals.list());
       } else if (req.method === "POST" && url.pathname.startsWith("/api/pending/")) {
@@ -273,6 +297,10 @@ export async function startDashboard(
         json(res, 404, { error: "not found" });
       }
     } catch (e) {
+      if (res.headersSent) {
+        res.end();
+        return;
+      }
       const status = e instanceof HttpError ? e.status : 500;
       json(res, status, { ok: false, error: (e as Error).message });
     }
@@ -287,6 +315,7 @@ export async function startDashboard(
       deps.approvals.off("resolved", onResolved);
       for (const res of clients) res.end();
       clients.clear();
+      server.closeAllConnections(); // long-lived MCP event streams would otherwise hold the port open
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };

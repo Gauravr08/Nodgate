@@ -16,7 +16,7 @@ export interface SimResult {
   nowDenied: number; // verdict is now deny
   nowAllowed: number; // verdict is now allow
   nowPrompt: number; // would now require human approval
-  skipped: number; // never reached policy (unknown tool / internal error)
+  skipped: number; // not replayed: never reached policy (unknown tool / internal error), or a client-hook verdict
   approximate: number; // compared rows with redacted args under a policy that matches on args
   changes: SimChange[];
 }
@@ -26,8 +26,10 @@ export interface SimResult {
  * (after rate limits and human clicks); legacy rows lack `policyDecision`, so infer it.
  */
 export function historicalPolicyDecision(r: AuditRecord): "allow" | "deny" | "approve" | null {
-  if (r.policyDecision !== null) return r.policyDecision as "allow" | "deny" | "approve";
   const reason = r.reason ?? "";
+  // A hook verdict is "no opinion" unless a rule matches, which this replay does not model.
+  if (reason.endsWith("(hook)")) return null;
+  if (r.policyDecision !== null) return r.policyDecision as "allow" | "deny" | "approve";
   if (reason.startsWith("unknown tool") || reason.startsWith("internal error")) return null;
   if (["approved by user", "denied by user", "user did not approve"].includes(reason)) return "approve";
   if (reason.startsWith("flagged result not approved")) return "approve";
@@ -116,7 +118,7 @@ export function formatSimulation(r: SimResult): string {
   lines.push(`  now ALLOWED:       ${r.nowAllowed}   (were denied or asked before)`);
   lines.push(`  now need APPROVAL: ${r.nowPrompt}   (were allowed or denied before)`);
   if (r.skipped > 0) {
-    lines.push(`  skipped:           ${r.skipped}   (never reached policy: unknown tool / internal error)`);
+    lines.push(`  skipped:           ${r.skipped}   (not replayed: unknown tool, internal error, or a client-hook check)`);
   }
   if (r.approximate > 0) {
     lines.push("");

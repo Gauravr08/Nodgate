@@ -1,5 +1,5 @@
+import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync, watch, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -11,6 +11,8 @@ import { DownstreamManager } from "../downstream/manager.js";
 import { ToolRegistry } from "../registry.js";
 import { Gateway } from "../gateway.js";
 import { startDashboard, type DashboardHandle } from "../dashboard/server.js";
+import { createHttpFrontend, type HttpFrontend } from "../frontend/http.js";
+import { nodgateHome } from "../home.js";
 import { notifyPending } from "../notify.js";
 import { ToolGuard, describeAlert, type ToolAlert } from "../toolguard.js";
 
@@ -20,7 +22,7 @@ export interface RunningGateway {
 }
 
 export function stateFilePath(): string {
-  return process.env.NODGATE_STATE_FILE ?? path.join(homedir(), ".nodgate", "state.json");
+  return process.env.NODGATE_STATE_FILE ?? path.join(nodgateHome(), "state.json");
 }
 
 export function watchPolicies(
@@ -39,6 +41,7 @@ export function watchPolicies(
         live.limits = next.limits;
         live.defaults = next.defaults;
         live.scanner = next.scanner;
+        live.approval_in_client = next.approval_in_client;
         console.error("[nodgate] policies reloaded");
         onReload?.();
       } catch (e) {
@@ -54,11 +57,24 @@ export function watchPolicies(
   };
 }
 
-export async function startGateway(
+/** Everything a gateway is, before any client is attached to it. */
+export interface Core {
+  config: NodgateConfig;
+  gateway: Gateway;
+  dashboardPort: number;
+  /** Present when the gateway also listens for clients over HTTP (shared mode). */
+  http?: HttpFrontend & { token: string };
+  close(): Promise<void>;
+}
+
+/**
+ * Starts downstream servers, the policy pipeline and the dashboard. `shared` adds
+ * the HTTP entry point at /mcp, reporting its session count to `onSessions`.
+ */
+export async function startCore(
   configPath: string,
-  frontendTransport?: Transport,
-  onFrontendClose?: () => void,
-): Promise<RunningGateway> {
+  shared?: { onSessions(count: number): void; onStop?(): void },
+): Promise<Core> {
   const config = loadConfig(configPath);
 
   const audit = new AuditStore(config.audit.db_path);
@@ -68,6 +84,7 @@ export async function startGateway(
   let purgeTimer: NodeJS.Timeout | undefined;
   let dash: DashboardHandle | undefined;
   let stopWatch: (() => void) | undefined;
+  let http: (HttpFrontend & { token: string }) | undefined;
 
   try {
     audit.purgeOlderThan(Date.now() - retentionMs);
@@ -91,10 +108,16 @@ export async function startGateway(
     });
     await gateway.refreshTools();
 
+    if (shared) {
+      const token = randomBytes(32).toString("hex");
+      http = { ...createHttpFrontend(gateway, token, { onCount: shared.onSessions, onStop: shared.onStop }), token };
+    }
+
     dash = await startDashboard(
       {
         approvals, audit, configPath, registry,
         tools: { alerts: () => toolGuard.alerts(), trust: (server, tool) => gateway.trustTool(server, tool) },
+        mcp: http?.handle,
       },
       config.dashboard.port,
     );
@@ -114,40 +137,18 @@ export async function startGateway(
       },
     );
 
-    const transport = frontendTransport ?? new StdioServerTransport();
-    await gateway.server.connect(transport);
-    console.error(`[nodgate] gateway ready (${Object.keys(config.servers).length} downstream servers)`);
-
-    try {
-      mkdirSync(path.dirname(stateFilePath()), { recursive: true });
-      writeFileSync(
-        stateFilePath(),
-        JSON.stringify({ pid: process.pid, dashboardPort: dash.port, startedTs: Date.now() }),
-      );
-    } catch (e) {
-      console.error(`[nodgate] could not write state file: ${(e as Error).message}`);
-    }
-
     let closed = false;
     const close = async (): Promise<void> => {
       if (closed) return;
       closed = true;
       clearInterval(purgeTimer);
       stopWatch!();
-      rmSync(stateFilePath(), { force: true });
-      await gateway.server.close().catch(() => {});
+      await http?.close();
       await dash!.close();
       await downstream.stop();
       audit.close();
     };
-
-    // When the agent (our stdio parent, or an injected transport) disconnects,
-    // tear everything down so we don't orphan child processes / hold the port.
-    transport.onclose = () => {
-      void close().then(() => onFrontendClose?.());
-    };
-
-    return { dashboardPort: dash.port, close };
+    return { config, gateway, dashboardPort: dash.port, http, close };
   } catch (e) {
     if (purgeTimer) clearInterval(purgeTimer);
     stopWatch?.();
@@ -156,4 +157,45 @@ export async function startGateway(
     audit.close();
     throw e;
   }
+}
+
+/** A gateway for one client, talking over stdio (or an injected transport, in tests). */
+export async function startGateway(
+  configPath: string,
+  frontendTransport?: Transport,
+  onFrontendClose?: () => void,
+): Promise<RunningGateway> {
+  const core = await startCore(configPath);
+  let closed = false;
+  const close = async (): Promise<void> => {
+    if (closed) return;
+    closed = true;
+    rmSync(stateFilePath(), { force: true });
+    await session.close().catch(() => {});
+    await core.close();
+  };
+
+  // When the agent (our stdio parent, or an injected transport) disconnects,
+  // tear everything down so we don't orphan child processes / hold the port.
+  const session = core.gateway.createSession(() => {
+    void close().then(() => onFrontendClose?.());
+  });
+  try {
+    await session.connect(frontendTransport ?? new StdioServerTransport());
+  } catch (e) {
+    await core.close();
+    throw e;
+  }
+  console.error(`[nodgate] gateway ready (${Object.keys(core.config.servers).length} downstream servers)`);
+
+  try {
+    mkdirSync(path.dirname(stateFilePath()), { recursive: true });
+    writeFileSync(
+      stateFilePath(),
+      JSON.stringify({ pid: process.pid, dashboardPort: core.dashboardPort, startedTs: Date.now() }),
+    );
+  } catch (e) {
+    console.error(`[nodgate] could not write state file: ${(e as Error).message}`);
+  }
+  return { dashboardPort: core.dashboardPort, close };
 }

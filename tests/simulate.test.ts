@@ -158,7 +158,7 @@ describe("simulate", () => {
       expect(quiet).not.toMatch(/skipped/);
       expect(quiet).not.toMatch(/Note:/);
       const loud = formatSimulation({ ...base, skipped: 2, approximate: 3 });
-      expect(loud).toContain("  skipped:           2   (never reached policy: unknown tool / internal error)");
+      expect(loud).toContain("  skipped:           2   (not replayed: unknown tool, internal error, or a client-hook check)");
       expect(loud).toContain("Note: 3 replayed calls had redacted arguments; rules matching on args may be approximate.");
       expect(loud).toContain("(were allowed or asked before)");
     });

@@ -416,6 +416,12 @@ export const DASHBOARD_HTML = `<!doctype html>
     <div id="pending" class="pending-list"></div>
   </section>
 
+  <section class="section" id="suggest-section" hidden>
+    <div class="section-head"><h2>Suggested rules<span class="count" id="suggest-count"></span></h2></div>
+    <p class="help" style="margin-bottom:var(--s-3)">You keep giving the same answer for these tools. Each rule was replayed against your history and reverses none of your past answers.</p>
+    <div id="suggest" class="pending-list"></div>
+  </section>
+
   <section class="section">
     <div class="section-head">
       <h2>Activity</h2>
@@ -660,6 +666,48 @@ $("tool-alerts").addEventListener("click", async (ev) => {
   refresh();
 });
 
+// ---- suggested rules (the same answer given several times for one tool) ----
+let dismissed = [];
+try { dismissed = JSON.parse(localStorage.getItem("nodgate-dismissed") || "[]"); } catch (e) { /* storage unavailable */ }
+
+function suggestCard(s) {
+  const saves = "Would have saved " + s.saves + (s.saves === 1 ? " approval." : " approvals.");
+  return '<article class="card pcard" data-id="' + esc(s.id) + '">' +
+    '<div class="pcard-head"><span class="pcard-title">' + esc(s.rule.match.server) + " / " + esc(s.rule.match.tool) + "</span>" +
+    '<span class="pill ' + decClass(s.rule.action) + '">' + (s.rule.action === "allow" ? "allow" : "block") + "</span></div>" +
+    "<div>" + esc(s.text) + "</div>" +
+    '<div class="actions"><span class="help">' + esc(saves) + '</span><span class="grow"></span>' +
+    '<button class="btn ghost" data-sug="skip">Not now</button>' +
+    '<button class="btn primary" data-sug="add">Add rule</button></div></article>';
+}
+
+function renderSuggestions(list) {
+  const shown = list.filter((s) => dismissed.indexOf(s.id) === -1);
+  $("suggest-section").hidden = shown.length === 0;
+  $("suggest").innerHTML = shown.map(suggestCard).join("");
+  $("suggest-count").textContent = shown.length ? "(" + shown.length + ")" : "";
+}
+
+$("suggest").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button[data-sug]");
+  const c = btn && btn.closest(".pcard");
+  if (!c) return;
+  const id = c.getAttribute("data-id");
+  if (btn.getAttribute("data-sug") === "skip") {
+    dismissed.push(id);
+    try { localStorage.setItem("nodgate-dismissed", JSON.stringify(dismissed.slice(-200))); } catch (e) { /* storage unavailable */ }
+  } else {
+    const r = await fetch("/api/suggestions/apply", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: id }),
+    });
+    toast(r.ok ? "Rule added to nodgate.yaml" : "That suggestion no longer applies");
+    policyLoaded = false;
+  }
+  refresh();
+});
+
 function tickWaits() {
   document.querySelectorAll(".wait[data-created]").forEach((el) => {
     el.textContent = waitText(Number(el.getAttribute("data-created")));
@@ -755,6 +803,8 @@ async function refresh() {
     const pending = await (await fetch("/api/pending")).json();
     renderPending(pending);
     renderToolAlerts(await (await fetch("/api/tools/alerts")).json());
+    const sug = await fetch("/api/suggestions");
+    renderSuggestions(sug.ok ? await sug.json() : []);
     const q = decisionFilter ? "?decision=" + encodeURIComponent(decisionFilter) : "";
     auditRows = await (await fetch("/api/audit" + q)).json();
     // stats describe everything, not just the filtered view
