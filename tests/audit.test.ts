@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 import { AuditStore, redactSecrets, type AuditRecord } from "../src/audit/store.js";
 
 const rec = (over: Partial<AuditRecord>): AuditRecord => ({
@@ -64,7 +64,7 @@ describe("AuditStore policy_decision", () => {
 
   it("migrates a db created without the policy_decision column", () => {
     const dbPath = path.join(mkdtempSync(path.join(tmpdir(), "nodgate-mig-")), "audit.db");
-    const old = new Database(dbPath);
+    const old = new DatabaseSync(dbPath);
     old.exec(`CREATE TABLE audit (
       id TEXT PRIMARY KEY, ts INTEGER NOT NULL, server TEXT NOT NULL, tool TEXT NOT NULL,
       args_json TEXT NOT NULL, decision TEXT NOT NULL, rule_index INTEGER, reason TEXT,
@@ -87,7 +87,7 @@ describe("AuditStore reason-column migration", () => {
   it("adds the reason column to a pre-existing db that lacks it", () => {
     const dbPath = path.join(mkdtempSync(path.join(tmpdir(), "nodgate-mig-")), "audit.db");
     // Simulate an OLD db created before the reason column existed.
-    const old = new Database(dbPath);
+    const old = new DatabaseSync(dbPath);
     old.exec(`CREATE TABLE audit (
       id TEXT PRIMARY KEY, ts INTEGER NOT NULL, server TEXT NOT NULL, tool TEXT NOT NULL,
       args_json TEXT NOT NULL, decision TEXT NOT NULL, rule_index INTEGER,

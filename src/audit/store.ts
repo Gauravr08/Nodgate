@@ -1,4 +1,4 @@
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { SECRET_PATTERNS } from "../scanner/secrets.js";
@@ -61,12 +61,14 @@ function toRecord(r: Row): AuditRecord {
 }
 
 export class AuditStore {
-  private db: Database.Database;
+  private db: DatabaseSync;
 
   constructor(dbPath: string) {
     if (dbPath !== ":memory:") mkdirSync(path.dirname(dbPath), { recursive: true });
-    this.db = new Database(dbPath);
-    this.db.pragma("journal_mode = WAL");
+    this.db = new DatabaseSync(dbPath);
+    this.db.exec("PRAGMA journal_mode = WAL");
+    // Several nodgate processes can share one file; wait for a lock rather than fail.
+    this.db.exec("PRAGMA busy_timeout = 5000");
     this.db.exec(SCHEMA);
     this.migrate();
   }
@@ -103,7 +105,7 @@ export class AuditStore {
 
   query(f: { server?: string; tool?: string; decision?: string; sinceTs?: number; limit?: number } = {}): AuditRecord[] {
     const where: string[] = [];
-    const params: Record<string, unknown> = {};
+    const params: Record<string, string | number> = {};
     if (f.server) { where.push("server = @server"); params.server = f.server; }
     if (f.tool) { where.push("tool = @tool"); params.tool = f.tool; }
     if (f.decision) { where.push("decision = @decision"); params.decision = f.decision; }
@@ -111,7 +113,7 @@ export class AuditStore {
     const sql = `SELECT * FROM audit ${where.length ? "WHERE " + where.join(" AND ") : ""}
                  ORDER BY ts DESC LIMIT @limit`;
     params.limit = f.limit ?? 500;
-    return (this.db.prepare(sql).all(params) as Row[]).map(toRecord);
+    return (this.db.prepare(sql).all(params) as unknown as Row[]).map(toRecord);
   }
 
   countForwardedSince(server: string, tool: string | null, sinceTs: number): number {
@@ -145,7 +147,7 @@ export class AuditStore {
   }
 
   purgeOlderThan(ts: number): number {
-    return this.db.prepare("DELETE FROM audit WHERE ts < ?").run(ts).changes;
+    return Number(this.db.prepare("DELETE FROM audit WHERE ts < ?").run(ts).changes);
   }
 
   close(): void {

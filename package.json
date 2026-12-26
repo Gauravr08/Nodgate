@@ -1,32 +1,52 @@
 {
   "name": "nodgate",
   "version": "0.1.0",
-  "description": "Security gateway for MCP: policy, human approval, scanning, and audit for agent tool calls",
+  "description": "A local gate for AI agent tool calls: policy, human approval, scanning and audit for every MCP server",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ai-agents",
+    "security",
+    "gateway",
+    "firewall",
+    "human-in-the-loop",
+    "prompt-injection",
+    "claude",
+    "cursor"
+  ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Gauravr08/Warden.git"
+  },
   "type": "module",
   "bin": {
     "nodgate": "dist/cli/index.js"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "cross-env E2E=1 vitest run tests/e2e",
-    "dev": "tsx src/cli/index.ts"
+    "dev": "tsx src/cli/index.ts",
+    "prepack": "npm run build"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "better-sqlite3": "^12.11.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "commander": "^13.1.0",
-    "node-notifier": "^10.0.1",
+    "node-notifier": "^12.1.0",
     "picomatch": "^4.0.5",
     "yaml": "^2.9.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^26.1.0",
     "@types/node-notifier": "^8.0.5",
     "@types/picomatch": "^4.0.3",
