@@ -1,13 +1,17 @@
 # REAL demo: warden in front of the official filesystem MCP server.
 # The fs server is given the WHOLE sandbox (broad access — the over-permissioned
 # case warden exists to tame). warden policy restricts writes to allowed/ only.
+#
+# This file is a TEMPLATE. `node demo/fs-driver.mjs` replaces __SANDBOX__ with the
+# absolute path of demo/fs-sandbox on your machine and writes the runnable copy to
+# demo/fs-sandbox/warden-fs.yaml (gitignored).
 servers:
   fs:
     command: npx
-    args: ["-y", "@modelcontextprotocol/server-filesystem", "C:/Users/asus/Desktop/New/demo/fs-sandbox"]
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "__SANDBOX__"]
 
 scanner:
-  allowed_roots: ["C:/Users/asus/Desktop/New/demo/fs-sandbox/allowed"]
+  allowed_roots: ["__SANDBOX__/allowed"]
 
 defaults:
   action: deny                       # anything not explicitly allowed is blocked
@@ -23,9 +27,9 @@ policies:
     action: allow
   - match: { server: fs, tool: search_files }
     action: allow
-  - match: { server: fs, tool: write_file, args: { path: "C:/Users/asus/Desktop/New/demo/fs-sandbox/allowed/**" } }
+  - match: { server: fs, tool: write_file, args: { path: "__SANDBOX__/allowed/**" } }
     action: allow
-  - match: { server: fs, tool: create_directory, args: { path: "C:/Users/asus/Desktop/New/demo/fs-sandbox/allowed/**" } }
+  - match: { server: fs, tool: create_directory, args: { path: "__SANDBOX__/allowed/**" } }
     action: allow
   - match: { tool: "*", args_contain_secret: true }
     action: deny
@@ -34,4 +38,4 @@ dashboard:
   port: 9977
 
 audit:
-  db_path: "C:/Users/asus/Desktop/New/demo/fs-sandbox/audit.db"   # isolated, gitignored
+  db_path: "__SANDBOX__/audit.db"   # isolated, gitignored

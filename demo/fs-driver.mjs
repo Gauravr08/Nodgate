@@ -15,6 +15,11 @@ mkdirSync(`${ROOT}/allowed`, { recursive: true });
 mkdirSync(`${ROOT}/private`, { recursive: true });
 writeFileSync(`${ROOT}/allowed/notes.txt`, "team standup notes - nothing secret here\n");
 writeFileSync(`${ROOT}/private/creds.txt`, "AWS_KEY=AKIAIOSFODNN7EXAMPLE\n");
+
+// demo/warden-fs.yaml is a template: fill in this machine's sandbox path and keep the
+// runnable copy inside the (gitignored) sandbox.
+const CONFIG = `${ROOT}/warden-fs.yaml`;
+writeFileSync(CONFIG, readFileSync("demo/warden-fs.yaml", "utf8").replaceAll("__SANDBOX__", ROOT));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hr = (s) => console.log("\n" + "─".repeat(4) + " " + s);
 const show = (r) => {
@@ -25,7 +30,7 @@ const show = (r) => {
 
 const transport = new StdioClientTransport({
   command: process.execPath,
-  args: ["dist/cli/index.js", "start", "--config", "demo/warden-fs.yaml"],
+  args: ["dist/cli/index.js", "start", "--config", CONFIG],
   stderr: "inherit",
 });
 const client = new Client({ name: "fs-agent", version: "0" }, { capabilities: {} });
@@ -61,7 +66,7 @@ show(await client.callTool({
   arguments: { path: `${ROOT}/allowed/leak.txt`, content: "here is the key AKIAIOSFODNN7EXAMPLE ship it" },
 }));
 
-hr("Done. See the audit trail:  node dist/cli/index.js export --config demo/warden-fs.yaml");
+hr("Done. See the audit trail:  node dist/cli/index.js export --config demo/fs-sandbox/warden-fs.yaml");
 if (process.env.ONESHOT) {
   await client.close(); // disconnect -> warden auto-shuts-down (no orphan)
   process.exit(0);
