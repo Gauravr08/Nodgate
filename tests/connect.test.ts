@@ -45,6 +45,8 @@ describe("partitionServers", () => {
     expect(Object.keys(migrated)).toEqual(["real"]);
     expect(Object.keys(self)).toEqual(["nodgate", "gate"]);
     expect(isSelf("other", { command: "node", args: ["/x/cli.js", "start"] }, "/x/cli.js")).toBe(true);
+    // the same file written with the other slash: a gateway must never be nested inside itself
+    expect(isSelf("old", { command: "node", args: ["C:/x/dist/cli/index.js", "start"] }, "C:\\x\\dist\\cli\\index.js")).toBe(true);
   });
 });
 

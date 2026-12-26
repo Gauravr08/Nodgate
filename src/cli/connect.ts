@@ -70,9 +70,15 @@ function selfCliPath(): string {
 }
 
 /** True for an entry that already launches nodgate: it must never be nested behind itself. */
+/** Windows paths are written with either slash and in any case; both spellings are one file. */
+const samePath = (a: string, b: string): boolean => {
+  const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
+  return platform() === "win32" ? norm(a).toLowerCase() === norm(b).toLowerCase() : norm(a) === norm(b);
+};
+
 export function isSelf(name: string, entry: McpServerEntry, cliPath = selfCliPath()): boolean {
   if (name === ENTRY) return true;
-  return (entry.args ?? []).some((a) => a === cliPath || a === PACKAGE_NAME || a.startsWith(`${PACKAGE_NAME}@`));
+  return (entry.args ?? []).some((a) => samePath(a, cliPath) || a === PACKAGE_NAME || a.startsWith(`${PACKAGE_NAME}@`));
 }
 
 /**
@@ -245,11 +251,6 @@ function readSettings(file: string): Settings | null {
     return null;
   }
 }
-
-const samePath = (a: string, b: string): boolean => {
-  const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
-  return platform() === "win32" ? norm(a).toLowerCase() === norm(b).toLowerCase() : norm(a) === norm(b);
-};
 
 /** Where one moved server came from, so `disconnect` can put it back exactly. */
 export interface Moved {
