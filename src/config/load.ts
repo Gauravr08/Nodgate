@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
-import { WardenConfigSchema, type WardenConfig } from "./schema.js";
+import { NodgateConfigSchema, type NodgateConfig } from "./schema.js";
 
 export class ConfigError extends Error {}
 
@@ -29,7 +29,7 @@ export interface LoadOptions {
   resolveServerEnv?: boolean;
 }
 
-export function loadConfig(configPath: string, opts: LoadOptions = {}): WardenConfig {
+export function loadConfig(configPath: string, opts: LoadOptions = {}): NodgateConfig {
   let raw: string;
   try {
     raw = readFileSync(configPath, "utf8");
@@ -39,14 +39,14 @@ export function loadConfig(configPath: string, opts: LoadOptions = {}): WardenCo
   return parseConfigText(raw, configPath, opts);
 }
 
-export function parseConfigText(raw: string, label: string, opts: LoadOptions = {}): WardenConfig {
+export function parseConfigText(raw: string, label: string, opts: LoadOptions = {}): NodgateConfig {
   let doc: unknown;
   try {
     doc = parse(raw); // yaml lib errors include line:col
   } catch (e) {
     throw new ConfigError(`YAML error in ${label}: ${(e as Error).message}`);
   }
-  const parsed = WardenConfigSchema.safeParse(doc ?? {});
+  const parsed = NodgateConfigSchema.safeParse(doc ?? {});
   if (!parsed.success) {
     const issues = parsed.error.issues
       .map((i) => `  ${i.path.join(".")}: ${i.message}`)

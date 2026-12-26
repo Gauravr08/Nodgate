@@ -1,4 +1,4 @@
-# Demo policy for warden. Uses the built-in echo test server as a fake
+# Demo policy for nodgate. Uses the built-in echo test server as a fake
 # "third-party MCP server" exposing tools: echo, danger, crash.
 servers:
   demo:

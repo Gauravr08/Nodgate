@@ -4,7 +4,7 @@ import path from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { loadConfig } from "../config/load.js";
-import type { WardenConfig } from "../config/schema.js";
+import type { NodgateConfig } from "../config/schema.js";
 import { AuditStore } from "../audit/store.js";
 import { ApprovalManager } from "../approval/manager.js";
 import { DownstreamManager } from "../downstream/manager.js";
@@ -20,12 +20,12 @@ export interface RunningGateway {
 }
 
 export function stateFilePath(): string {
-  return process.env.WARDEN_STATE_FILE ?? path.join(homedir(), ".warden", "state.json");
+  return process.env.NODGATE_STATE_FILE ?? path.join(homedir(), ".nodgate", "state.json");
 }
 
 export function watchPolicies(
   configPath: string,
-  live: WardenConfig,
+  live: NodgateConfig,
   onWarning: (msg: string) => void,
   onReload?: () => void,
 ): () => void {
@@ -39,11 +39,11 @@ export function watchPolicies(
         live.limits = next.limits;
         live.defaults = next.defaults;
         live.scanner = next.scanner;
-        console.error("[warden] policies reloaded");
+        console.error("[nodgate] policies reloaded");
         onReload?.();
       } catch (e) {
         const msg = `config reload failed, keeping last-good policies: ${(e as Error).message}`;
-        console.error(`[warden] ${msg}`);
+        console.error(`[nodgate] ${msg}`);
         onWarning(msg);
       }
     }, 200);
@@ -82,7 +82,7 @@ export async function startGateway(
     // Reads the mode from the live config so a hot-reloaded change takes effect.
     const toolGuard = new ToolGuard(audit, () => config.scanner.tool_definitions);
     toolGuard.on("alert", (a: ToolAlert) => {
-      console.error(`[warden] ${describeAlert(a)}`);
+      console.error(`[nodgate] ${describeAlert(a)}`);
       dash?.broadcast("warning", { message: describeAlert(a) });
     });
     const gateway = new Gateway({
@@ -98,7 +98,7 @@ export async function startGateway(
       },
       config.dashboard.port,
     );
-    console.error(`[warden] dashboard: http://127.0.0.1:${dash.port}`);
+    console.error(`[nodgate] dashboard: http://127.0.0.1:${dash.port}`);
 
     let guardMode = config.scanner.tool_definitions;
     stopWatch = watchPolicies(
@@ -116,7 +116,7 @@ export async function startGateway(
 
     const transport = frontendTransport ?? new StdioServerTransport();
     await gateway.server.connect(transport);
-    console.error(`[warden] gateway ready (${Object.keys(config.servers).length} downstream servers)`);
+    console.error(`[nodgate] gateway ready (${Object.keys(config.servers).length} downstream servers)`);
 
     try {
       mkdirSync(path.dirname(stateFilePath()), { recursive: true });
@@ -125,7 +125,7 @@ export async function startGateway(
         JSON.stringify({ pid: process.pid, dashboardPort: dash.port, startedTs: Date.now() }),
       );
     } catch (e) {
-      console.error(`[warden] could not write state file: ${(e as Error).message}`);
+      console.error(`[nodgate] could not write state file: ${(e as Error).message}`);
     }
 
     let closed = false;

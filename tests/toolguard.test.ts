@@ -6,7 +6,7 @@ import { AuditStore } from "../src/audit/store.js";
 import { Gateway, type GatewayDownstream } from "../src/gateway.js";
 import { ToolRegistry } from "../src/registry.js";
 import { ApprovalManager } from "../src/approval/manager.js";
-import { WardenConfigSchema } from "../src/config/schema.js";
+import { NodgateConfigSchema } from "../src/config/schema.js";
 
 const tool = (name: string, description: string, extra: Partial<Tool> = {}): Tool => ({
   name, description, inputSchema: { type: "object" }, ...extra,
@@ -147,7 +147,7 @@ describe("Gateway with a ToolGuard", () => {
       callTool: async (_s, t) => ({ content: [{ type: "text", text: `ok:${t}` }] }),
       on: () => undefined,
     };
-    const config = WardenConfigSchema.parse({ defaults: { action: "allow" } });
+    const config = NodgateConfigSchema.parse({ defaults: { action: "allow" } });
     const gateway = new Gateway({
       config, configPath: "unused.yaml", downstream, registry: new ToolRegistry(),
       approvals: new ApprovalManager(300), audit, toolGuard,

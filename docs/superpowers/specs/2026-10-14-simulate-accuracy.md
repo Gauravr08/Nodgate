@@ -1,10 +1,10 @@
-# Spec — make `warden simulate` accurate
+# Spec — make `nodgate simulate` accurate
 
 Status: approved for implementation.
 
 ## Problem
 
-`warden simulate` (src/simulate.ts) replays audit rows against a proposed policy
+`nodgate simulate` (src/simulate.ts) replays audit rows against a proposed policy
 and compares `r.decision` (what was recorded) with `redecide()` (what the
 proposed policy says). But `r.decision` is the **final outcome**, not the
 **policy's verdict**. The gateway (src/gateway.ts `pipeline`) overwrites the

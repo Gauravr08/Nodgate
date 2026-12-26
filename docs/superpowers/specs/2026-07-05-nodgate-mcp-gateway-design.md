@@ -1,8 +1,8 @@
-# Warden — MCP Security Gateway: Design Spec
+# Nodgate — MCP Security Gateway: Design Spec
 
 **Date:** 2026-07-05
 **Status:** Approved
-**Working name:** `warden` (verify npm availability before publish; rename is cheap until then)
+**Working name:** `nodgate` (verify npm availability before publish; rename is cheap until then)
 
 ## 1. Problem & Goal
 
@@ -13,14 +13,14 @@ AI agents (Claude Code, Cursor, Windsurf, etc.) now run with real credentials an
 **Target user (v1):** individual developers running local agents with third-party MCP servers.
 
 **Success criteria:**
-- A user can migrate an existing Claude Code/Cursor MCP setup to run behind warden in under 5 minutes (`warden import`).
+- A user can migrate an existing Claude Code/Cursor MCP setup to run behind nodgate in under 5 minutes (`nodgate import`).
 - Tool calls are allowed, denied, or paused for approval per a declarative policy file.
 - Every call is auditable after the fact.
 - The gateway never fails open.
 
 ## 2. Architecture
 
-Central hub (single Node.js/TypeScript process). The agent client is configured with exactly one MCP server: warden. Warden spawns and manages all downstream MCP servers as child processes and aggregates their tools.
+Central hub (single Node.js/TypeScript process). The agent client is configured with exactly one MCP server: nodgate. Nodgate spawns and manages all downstream MCP servers as child processes and aggregates their tools.
 
 Rejected alternatives:
 - **Per-server wrapper proxy** — drop-in but N processes need shared state for dashboard/audit/approvals; coordination cost outweighs adoption benefit.
@@ -31,14 +31,14 @@ Rejected alternatives:
 | # | Component | Responsibility |
 |---|-----------|----------------|
 | 1 | Frontend server | Speaks MCP to the agent client. stdio transport in v1. |
-| 2 | Downstream manager | Reads `warden.yaml`, spawns downstream MCP servers (stdio child processes), maintains sessions, restarts crashed servers with backoff, forwards notifications (`tools/listChanged` etc.). |
+| 2 | Downstream manager | Reads `nodgate.yaml`, spawns downstream MCP servers (stdio child processes), maintains sessions, restarts crashed servers with backoff, forwards notifications (`tools/listChanged` etc.). |
 | 3 | Tool registry | Aggregates downstream `tools/list`. Original tool names preserved; on collision, prefixed `serverName__toolName`. |
-| 4 | Policy engine | Pure function: `(server, tool, args, context) → allow \| deny \| approve`. Rules from `warden.yaml`. First match wins. |
+| 4 | Policy engine | Pure function: `(server, tool, args, context) → allow \| deny \| approve`. Rules from `nodgate.yaml`. First match wins. |
 | 5 | Approval manager | Holds calls pending human decision. Timeout (default 120 s) → deny. Resolved from dashboard. |
 | 6 | Scanner | Heuristics on outbound args (secrets/exfil) and inbound results (prompt injection). Emits flags; policy decides consequences. |
-| 7 | Audit store | SQLite (`better-sqlite3`) at `~/.warden/audit.db`. One row per call. |
+| 7 | Audit store | SQLite (`better-sqlite3`) at `~/.nodgate/audit.db`. One row per call. |
 | 8 | Dashboard | Localhost web UI served from the same process. Pending approvals, live audit tail, policy view. SSE for realtime push. |
-| 9 | CLI | `warden start`, `warden import`, `warden status`, `warden export`. |
+| 9 | CLI | `nodgate start`, `nodgate import`, `nodgate status`, `nodgate export`. |
 
 ### Data flow (per tool call)
 
@@ -55,7 +55,7 @@ Non-tool MCP traffic (resources, prompts) is proxied and audited but not policy-
 
 ## 3. Policy Engine
 
-Single config file `warden.yaml` holds downstream server definitions, policies, and limits:
+Single config file `nodgate.yaml` holds downstream server definitions, policies, and limits:
 
 ```yaml
 servers:
@@ -99,12 +99,12 @@ Semantics:
 
 1. A call resolving to `approve` creates a pending record: id, server, tool, pretty-printed args, scanner flags.
 2. Dashboard shows an approval card via SSE; an OS toast notification (`node-notifier`) fires so the user notices without watching the dashboard.
-3. User actions: **Approve once**, **Deny**, **Always allow**, **Always deny**. The "always" actions append a matching rule to the end of the `policies` list in `warden.yaml` (first-match-wins means existing explicit rules keep precedence; `defaults` still applies only when nothing matches).
-4. The agent's MCP call simply blocks while pending. Timeout (default 120 s, configurable) → deny with the error `Blocked by warden: user did not approve`, which the agent can relay to the user.
+3. User actions: **Approve once**, **Deny**, **Always allow**, **Always deny**. The "always" actions append a matching rule to the end of the `policies` list in `nodgate.yaml` (first-match-wins means existing explicit rules keep precedence; `defaults` still applies only when nothing matches).
+4. The agent's MCP call simply blocks while pending. Timeout (default 120 s, configurable) → deny with the error `Blocked by nodgate: user did not approve`, which the agent can relay to the user.
 
 ## 5. Scanner (v1 = heuristic tier)
 
-- **Outbound args:** regex bank for secret shapes (AWS keys, GitHub tokens, private-key headers, JWTs), high-entropy string detector, absolute paths outside allowed roots (configured via a `scanner.allowed_roots` list in `warden.yaml`; unset means the path check is disabled). Arguments that cannot be JSON-serialized are flagged conservatively as `secret:unserializable` (fail closed).
+- **Outbound args:** regex bank for secret shapes (AWS keys, GitHub tokens, private-key headers, JWTs), high-entropy string detector, absolute paths outside allowed roots (configured via a `scanner.allowed_roots` list in `nodgate.yaml`; unset means the path check is disabled). Arguments that cannot be JSON-serialized are flagged conservatively as `secret:unserializable` (fail closed).
 - **Inbound results:** injection pattern bank (imperative override phrases such as "ignore previous instructions", system-prompt-shaped text, hidden-instruction markers, zero-width Unicode, large base64 blobs, ANSI escape sequences).
 - Verdict is a list of flags, not a binary. Policy decides consequences. Defaults shipped: secret flags → deny; injection flags → escalate to approve.
 - Documentation states plainly: these are heuristics — defense in depth, not a guarantee. LLM-based scanning is v2.
@@ -113,14 +113,14 @@ Semantics:
 
 - SQLite row per call: id, timestamp, server, tool, args (JSON, secrets redacted before write), decision, matched rule, scanner flags, approval actor and latency, result size, duration, error.
 - Dashboard: filterable table (server / tool / decision / time range), call detail view, live tail.
-- `warden export` → JSONL. Retention configurable, default 30 days.
+- `nodgate export` → JSONL. Retention configurable, default 30 days.
 
 ## 7. Error Handling
 
 Fail closed, always:
 - Downstream crash → auto-restart with backoff (max 3 attempts), then mark degraded (red in dashboard). That server's tools return a clear error to the agent; other servers are unaffected.
-- Gateway internal error mid-call (warden's own fault) → deny by default with `Blocked by warden: internal error (...)`, audited `forwarded` reflecting whether the downstream call had already been reached.
-- A downstream tool *itself* failing (throwing after warden allowed and forwarded the call) is not a warden internal error: it is audited `decision: allow`, `forwarded: true`, with the tool's error captured, and relayed to the agent as `Tool call failed: <message>`. This keeps the audit trail and rate-limit counting truthful about what warden decided versus what the tool did.
+- Gateway internal error mid-call (nodgate's own fault) → deny by default with `Blocked by nodgate: internal error (...)`, audited `forwarded` reflecting whether the downstream call had already been reached.
+- A downstream tool *itself* failing (throwing after nodgate allowed and forwarded the call) is not a nodgate internal error: it is audited `decision: allow`, `forwarded: true`, with the tool's error captured, and relayed to the agent as `Tool call failed: <message>`. This keeps the audit trail and rate-limit counting truthful about what nodgate decided versus what the tool did.
 - Dashboard port conflict → auto-increment port, print the actual URL.
 
 ## 8. Testing Strategy
@@ -133,8 +133,8 @@ Fail closed, always:
 
 ## 9. Distribution
 
-- npm package, runnable via `npx warden`. Node ≥ 20. Dashboard assets pre-bundled.
-- `warden import`: reads Claude Desktop / Claude Code / Cursor MCP configs, generates `warden.yaml`, swaps the client config to a single warden entry, backs up originals.
+- npm package, runnable via `npx nodgate`. Node ≥ 20. Dashboard assets pre-bundled.
+- `nodgate import`: reads Claude Desktop / Claude Code / Cursor MCP configs, generates `nodgate.yaml`, swaps the client config to a single nodgate entry, backs up originals.
 - README: 60-second quickstart, explicit threat-model section (what it stops / what it does not), policy cookbook.
 - License: MIT.
 

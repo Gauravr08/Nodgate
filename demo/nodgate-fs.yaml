@@ -1,10 +1,10 @@
-# REAL demo: warden in front of the official filesystem MCP server.
+# REAL demo: nodgate in front of the official filesystem MCP server.
 # The fs server is given the WHOLE sandbox (broad access — the over-permissioned
-# case warden exists to tame). warden policy restricts writes to allowed/ only.
+# case nodgate exists to tame). nodgate policy restricts writes to allowed/ only.
 #
 # This file is a TEMPLATE. `node demo/fs-driver.mjs` replaces __SANDBOX__ with the
 # absolute path of demo/fs-sandbox on your machine and writes the runnable copy to
-# demo/fs-sandbox/warden-fs.yaml (gitignored).
+# demo/fs-sandbox/nodgate-fs.yaml (gitignored).
 servers:
   fs:
     command: npx

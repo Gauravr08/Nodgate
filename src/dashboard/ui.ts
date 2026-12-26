@@ -5,7 +5,7 @@ export const DASHBOARD_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>warden</title>
+<title>nodgate</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z%27 fill=%27%236366f1%27/%3E%3Cpath d=%27m8.5 12 2.5 2.5 4.5-5%27 stroke=%27white%27 stroke-width=%272.2%27 fill=%27none%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
 <style>
   /* ---- design tokens: dark by default, light via prefers-color-scheme or data-theme ---- */
@@ -384,7 +384,7 @@ export const DASHBOARD_HTML = `<!doctype html>
 <header class="topbar">
   <div class="brand">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6l-8-3z" fill="currentColor" fill-opacity=".14"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
-    <span class="name">warden</span>
+    <span class="name">nodgate</span>
   </div>
   <div class="seg" role="tablist" aria-label="Sections">
     <button role="tab" id="tab-live" aria-selected="true" aria-controls="live">Live <span class="badge-count" id="live-badge" hidden>0</span></button>
@@ -460,7 +460,7 @@ export const DASHBOARD_HTML = `<!doctype html>
           <button type="button" data-v="simple" aria-pressed="true">Simple</button>
           <button type="button" data-v="yaml" aria-pressed="false">YAML</button>
         </div>
-        <span class="name" id="fname" hidden>warden.yaml</span>
+        <span class="name" id="fname" hidden>nodgate.yaml</span>
         <span class="unsaved" id="unsaved" hidden>Unsaved edits</span>
       </div>
       <div id="simple"></div>
@@ -514,12 +514,12 @@ function paintThemeIcon() {
 }
 function setTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
-  try { localStorage.setItem("warden-theme", t); } catch (e) { /* storage unavailable */ }
+  try { localStorage.setItem("nodgate-theme", t); } catch (e) { /* storage unavailable */ }
   paintThemeIcon();
 }
 (function initTheme() {
   try {
-    const t = localStorage.getItem("warden-theme");
+    const t = localStorage.getItem("nodgate-theme");
     if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
   } catch (e) { /* storage unavailable */ }
   paintThemeIcon();
@@ -619,7 +619,7 @@ function renderPending(pending) {
   const badge = $("live-badge");
   badge.textContent = pending.length;
   badge.hidden = pending.length === 0;
-  document.title = pending.length ? "(" + pending.length + ") warden" : "warden";
+  document.title = pending.length ? "(" + pending.length + ") nodgate" : "nodgate";
 }
 
 $("pending").addEventListener("click", (ev) => {
@@ -716,7 +716,7 @@ function renderAudit() {
   $("audit").innerHTML = rows.map(auditRow).join("");
   $("audit-empty").innerHTML = rows.length ? "" : (auditRows.length
     ? emptyState("search", "No matching activity", "Try a different search or filter.", true)
-    : emptyState("inbox", "No activity yet", "Tool calls through warden will show up here.", true));
+    : emptyState("inbox", "No activity yet", "Tool calls through nodgate will show up here.", true));
 }
 
 function toggleRow(id) {
@@ -790,7 +790,7 @@ let previewedText = null;
 let justApplied = false;
 
 let mode = "simple";
-try { if (localStorage.getItem("warden-policy-mode") === "yaml") mode = "yaml"; } catch (e) { /* storage unavailable */ }
+try { if (localStorage.getItem("nodgate-policy-mode") === "yaml") mode = "yaml"; } catch (e) { /* storage unavailable */ }
 let rules = { defaults: { action: "approve" }, policies: [], limits: [], allowed_roots: [] };
 let catalog = { servers: {} };
 let loadedRulesText = "";
@@ -1176,7 +1176,7 @@ async function setMode(next) {
   }
   $("pmsg").innerHTML = "";
   mode = next;
-  try { localStorage.setItem("warden-policy-mode", mode); } catch (e) { /* storage unavailable */ }
+  try { localStorage.setItem("nodgate-policy-mode", mode); } catch (e) { /* storage unavailable */ }
   previewedText = null;
   resultsPlaceholder();
   paintMode();
@@ -1320,8 +1320,8 @@ $("apply").onclick = async () => {
     }
     previewedText = null;
     justApplied = true;
-    say("ok", "Applied — warden is using these rules now.");
-    toast("Applied — warden is using these rules now.");
+    say("ok", "Applied — nodgate is using these rules now.");
+    toast("Applied — nodgate is using these rules now.");
   } catch (e) {
     $("pmsg").innerHTML = errBox(esc(e.message));
   }
@@ -1337,7 +1337,7 @@ const es = new EventSource("/api/events");
 es.onopen = () => setConn(true);
 es.onerror = () => setConn(false);
 es.addEventListener("warning", (ev) => {
-  let msg = "warden warning";
+  let msg = "nodgate warning";
   try { msg = JSON.parse(ev.data).message; } catch (e) { /* keep default */ }
   warn(msg);
 });

@@ -15,7 +15,7 @@ export type ServerState = "starting" | "running" | "degraded" | "stopped";
 const MAX_RESTARTS = 3;
 
 // The MCP SDK gives up on a request after 60 s. Real tools (scrapers, builds, long
-// queries) run longer, so warden waits 10 minutes unless a server sets `timeout_ms`.
+// queries) run longer, so nodgate waits 10 minutes unless a server sets `timeout_ms`.
 export const DEFAULT_TOOL_TIMEOUT_MS = 600_000;
 
 function makeTransport(cfg: ServerConfig): Transport {
@@ -57,7 +57,7 @@ export class DownstreamManager extends EventEmitter {
         try {
           await this.startOne(name);
         } catch (e) {
-          console.error(`[warden] failed to start ${name}: ${(e as Error).message}`);
+          console.error(`[nodgate] failed to start ${name}: ${(e as Error).message}`);
           this.setState(name, "degraded");
         }
       }),
@@ -95,7 +95,7 @@ export class DownstreamManager extends EventEmitter {
     const cfg = this.servers[name];
     this.setState(name, "starting");
     const transport = makeTransport(cfg);
-    const client = new Client({ name: "warden", version: "0.1.0" }, { capabilities: {} });
+    const client = new Client({ name: "nodgate", version: "0.1.0" }, { capabilities: {} });
     await client.connect(transport);
     client.onclose = () => {
       void this.handleExit(name);
@@ -115,7 +115,7 @@ export class DownstreamManager extends EventEmitter {
     this.restartCounts.set(name, count);
     if (count > MAX_RESTARTS) {
       this.setState(name, "degraded");
-      console.error(`[warden] ${name} degraded after ${MAX_RESTARTS} restarts`);
+      console.error(`[nodgate] ${name} degraded after ${MAX_RESTARTS} restarts`);
       return;
     }
     this.setState(name, "starting");
@@ -124,7 +124,7 @@ export class DownstreamManager extends EventEmitter {
     try {
       await this.startOne(name);
     } catch (e) {
-      console.error(`[warden] restart of ${name} failed: ${(e as Error).message}`);
+      console.error(`[nodgate] restart of ${name} failed: ${(e as Error).message}`);
       this.setState(name, "degraded");
     }
   }

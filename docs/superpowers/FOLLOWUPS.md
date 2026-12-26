@@ -1,16 +1,16 @@
-# Warden — follow-up backlog
+# Nodgate — follow-up backlog
 
-Known gaps and next ideas. None block using warden today; each is here so it is
+Known gaps and next ideas. None block using nodgate today; each is here so it is
 not forgotten.
 
 ## Before anyone else can install it
-- **The npm name `warden` is taken** by an unrelated package. warden needs a name
+- **The npm name `nodgate` is taken** by an unrelated package. nodgate needs a name
   it owns (a scoped package, or a different name) before it can be published and
   before the README can offer a one-line install. Until then it runs from a clone,
-  and `warden import` points the client at that clone by absolute path.
-- **One warden per client.** Each client that launches warden gets its own
+  and `nodgate import` points the client at that clone by absolute path.
+- **One nodgate per client.** Each client that launches nodgate gets its own
   process and its own dashboard port, and the last one to start overwrites
-  `~/.warden/state.json` (so `warden status` reports only that one). A single
+  `~/.nodgate/state.json` (so `nodgate status` reports only that one). A single
   long-lived daemon that every client connects to would fix this.
 
 ## Correctness / robustness
@@ -43,7 +43,7 @@ not forgotten.
   them. Real web content is likely to trip `injection:zero-width` and
   `injection:base64-blob` often. Run them against a public benchmark (AgentDojo,
   InjecAgent) and tune from the numbers.
-- **Each call is judged alone.** There is no session, so warden cannot notice
+- **Each call is judged alone.** There is no session, so nodgate cannot notice
   "read untrusted content, then called something that can send data out".
 - **Tool alerts show the new definition, not a diff.** Only the fingerprint of the
   trusted version is stored, so a `changed` alert cannot show what changed. A
@@ -53,19 +53,19 @@ not forgotten.
   offending substring for any `secret:`-flagged arg, or document the gap in the
   README threat model.
 - **`server.close()` may delay** on lingering keep-alive connections — relevant if
-  `warden stop` / CLI shutdown ever needs prompt teardown.
+  `nodgate stop` / CLI shutdown ever needs prompt teardown.
 
 ## Coverage
 - Remote servers authenticate with static headers only: no OAuth login, and the
   legacy SSE transport is not supported (import leaves such servers in the client
-  config, where they bypass warden).
+  config, where they bypass nodgate).
 - Only tools are proxied; a server's resources and prompts are not exposed.
 - Empty `allowed_roots: []` silently skips the path check (same as unset); untested.
 - Anything outside MCP (the agent's own shell and file tools) is invisible to
-  warden. A Claude Code `PreToolUse` hook adapter would cover that.
+  nodgate. A Claude Code `PreToolUse` hook adapter would cover that.
 
 ## UX / polish
-- `warden import`: backup filename uses ms-resolution `Date.now()` (two `--apply`
+- `nodgate import`: backup filename uses ms-resolution `Date.now()` (two `--apply`
   runs in the same ms collide).
 - Downstream test prints a `MODULE_NOT_FOUND` stderr stack from a deliberate
   bad-spawn fixture — harmless, but noisy in CI logs.

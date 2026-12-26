@@ -3,7 +3,7 @@ import notifier from "node-notifier";
 export function notifyPending(p: { server: string; tool: string; phase: string }): void {
   try {
     notifier.notify({
-      title: "Warden: approval needed",
+      title: "Nodgate: approval needed",
       message: `${p.server} / ${p.tool}${p.phase === "result" ? " (flagged result)" : ""}`,
       wait: false,
     });

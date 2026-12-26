@@ -3,30 +3,30 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Command, Option } from "commander";
 import { loadConfig } from "../config/load.js";
-import type { WardenConfig } from "../config/schema.js";
+import type { NodgateConfig } from "../config/schema.js";
 import { AuditStore } from "../audit/store.js";
 import { startGateway, stateFilePath } from "./start.js";
 import { runImport, type ClientKind } from "./import.js";
 import { simulate, formatSimulation } from "../simulate.js";
 
 /** Loads a config for a command that only reads the audit log; a bad file is one clear line, not a stack trace. */
-function loadForAudit(configPath: string): WardenConfig | null {
+function loadForAudit(configPath: string): NodgateConfig | null {
   try {
     return loadConfig(path.resolve(configPath), { resolveServerEnv: false });
   } catch (e) {
-    console.error(`[warden] ${(e as Error).message}`);
+    console.error(`[nodgate] ${(e as Error).message}`);
     process.exitCode = 1;
     return null;
   }
 }
 
 const program = new Command();
-program.name("warden").description("Security gateway for MCP tool calls").version("0.1.0");
+program.name("nodgate").description("Security gateway for MCP tool calls").version("0.1.0");
 
 program
   .command("start")
   .description("Start the gateway (stdio MCP server + localhost dashboard)")
-  .option("--config <path>", "path to warden.yaml", "warden.yaml")
+  .option("--config <path>", "path to nodgate.yaml", "nodgate.yaml")
   .action(async (opts: { config: string }) => {
     try {
       let closing = false;
@@ -44,7 +44,7 @@ program
       process.on("SIGINT", shutdown);
       process.on("SIGTERM", shutdown);
     } catch (e) {
-      console.error(`[warden] ${(e as Error).message}`);
+      console.error(`[nodgate] ${(e as Error).message}`);
       process.exit(1);
     }
   });
@@ -67,7 +67,7 @@ program
 program
   .command("export")
   .description("Export the audit log as JSONL to stdout")
-  .option("--config <path>", "path to warden.yaml", "warden.yaml")
+  .option("--config <path>", "path to nodgate.yaml", "nodgate.yaml")
   .action((opts: { config: string }) => {
     const config = loadForAudit(opts.config);
     if (!config) return;
@@ -81,11 +81,11 @@ program
 program
   .command("simulate")
   .description(
-    "Dry-run a proposed warden.yaml against your recorded audit history and show " +
+    "Dry-run a proposed nodgate.yaml against your recorded audit history and show " +
       "which past calls would change decision — before you apply it. " +
       "(Rate limits are time-window dependent and are not simulated.)",
   )
-  .option("--config <path>", "path to the PROPOSED warden.yaml", "warden.yaml")
+  .option("--config <path>", "path to the PROPOSED nodgate.yaml", "nodgate.yaml")
   .option("--json", "emit the machine-readable simulation result instead of a report", false)
   .option("--limit <n>", "how many recent audit rows to replay", (v) => parseInt(v, 10), 5000)
   .action((opts: { config: string; json: boolean; limit: number }) => {
@@ -101,11 +101,11 @@ program
 
 program
   .command("import")
-  .description("Generate warden.yaml from a client's MCP config")
+  .description("Generate nodgate.yaml from a client's MCP config")
   .addOption(new Option("--client <kind>", "claude-desktop | claude-code | cursor").choices(["claude-desktop", "claude-code", "cursor"]).makeOptionMandatory())
   .option("--file <path>", "explicit client config path (overrides --client default)")
-  .option("--out <path>", "output warden.yaml path", "warden.yaml")
-  .option("--apply", "swap the client config to point at warden (timestamped backup)", false)
+  .option("--out <path>", "output nodgate.yaml path", "nodgate.yaml")
+  .option("--apply", "swap the client config to point at nodgate (timestamped backup)", false)
   .action((opts: { client: ClientKind; file?: string; out: string; apply: boolean }) => runImport(opts));
 
 await program.parseAsync(process.argv);

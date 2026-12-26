@@ -12,7 +12,7 @@ Do not commit. Edit/Write tools only.
   proves the same escaping guarantee, and never weaken it.
 - Keep all current behavior: SSE live refresh + 5s poll, pending approve/deny/always buttons,
   audit filter, warning banner, Policy tab (load / preview / apply / reload, Apply disabled until
-  the current text was previewed, 409/400 errors shown), `<title>warden</title>` in the markup.
+  the current text was previewed, 409/400 errors shown), `<title>nodgate</title>` in the markup.
 - Vanilla JS, one file, no build step. Keep the script readable (small named functions).
 
 ## Look & feel (2026 product-dashboard conventions)
@@ -31,7 +31,7 @@ Do not commit. Edit/Write tools only.
 - Visible `:focus-visible` rings everywhere; WCAG AA contrast in both themes.
 
 ## Layout
-**Top bar** (sticky, blurred translucent background): inline-SVG shield logo + "warden";
+**Top bar** (sticky, blurred translucent background): inline-SVG shield logo + "nodgate";
 a segmented-control tab switcher (**Live** / **Policy**, with `role="tablist"`, `aria-selected`,
 and a small amber count badge on Live when approvals are pending); right side: connection
 status pill (green dot "Live" when the EventSource is open, grey "Reconnecting…" on error) and
@@ -52,7 +52,7 @@ the theme toggle. Content max-width ~1200px, centered, 16px side padding on mobi
      "Always allow" / "Always deny" (ghost buttons) separated visually.
    - Empty state: a calm illustration-free message with a check icon: "No approvals waiting.
      New requests appear here instantly."
-   - Update `document.title` to `(N) warden` when N > 0, else `warden`.
+   - Update `document.title` to `(N) nodgate` when N > 0, else `nodgate`.
 3. **Activity (audit log)** — header with a segmented filter (All / Allowed / Denied — still
    uses the server `decision` filter) and a search input (client-side filter over
    server, tool, reason, flags). Table: sticky header, zebra-free with row hover, columns:
@@ -81,7 +81,7 @@ the theme toggle. Content max-width ~1200px, centered, 16px side padding on mobi
     `server / tool` (mono) · `from` badge → `to` badge (colored by decision) · reason (muted) ·
     `rule #i`; if none: a green success callout "No past calls would change. Safe to apply.";
   - errors (YAML/validation/409) in a red callout with the message in a `<pre>` (escaped),
-    and success as a green callout + a toast "Applied — warden is using these rules now."
+    and success as a green callout + a toast "Applied — nodgate is using these rules now."
 - **Toasts**: small bottom-right stack, auto-dismiss after 4s, `aria-live="polite"`.
 
 ## Verify

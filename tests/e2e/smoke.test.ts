@@ -8,10 +8,10 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 describe.skipIf(!process.env.E2E)("e2e smoke", () => {
   it("real gateway process: list, allow, deny, export", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "warden-e2e-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "nodgate-e2e-"));
     const fixture = path.resolve("tests/fixtures/echo-server.mjs").replace(/\\/g, "/");
     const dbPath = path.join(dir, "audit.db").replace(/\\/g, "/");
-    const configPath = path.join(dir, "warden.yaml");
+    const configPath = path.join(dir, "nodgate.yaml");
     writeFileSync(configPath, `
 servers:
   echo:
@@ -41,7 +41,7 @@ audit: { db_path: ${JSON.stringify(dbPath)} }
     expect(JSON.stringify(ok)).toContain("e2e says hi");
 
     const blocked = await client.callTool({ name: "danger", arguments: { target: "prod" } });
-    expect(JSON.stringify(blocked)).toContain("Blocked by warden");
+    expect(JSON.stringify(blocked)).toContain("Blocked by nodgate");
 
     await client.close();
 

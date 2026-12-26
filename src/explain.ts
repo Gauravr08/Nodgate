@@ -85,7 +85,7 @@ export function explain(r: Explainable): string {
   const flaggedReply = describeFlags(resultFlags) || "something suspicious";
 
   if (reason.startsWith("unknown tool")) return `There is no tool named ${r.tool}.`;
-  if (reason.startsWith("internal error")) return `warden hit an ${reason} and blocked the call to be safe.`;
+  if (reason.startsWith("internal error")) return `nodgate hit an ${reason} and blocked the call to be safe.`;
   if (reason === "rate limit exceeded") return `The hourly call limit covering ${target} has been reached.`;
   if (reason.startsWith("result flagged")) {
     return `The tool ran, but its reply contained ${flaggedReply}, which ${rule ?? "the policy"} blocks. The reply was withheld.`;
@@ -134,7 +134,7 @@ export function explainRecord(r: AuditRecord): string {
  */
 export function blockMessage(r: Explainable, dashboardUrl?: string): string {
   const reason = r.reason ?? "";
-  const dash = `the warden dashboard${dashboardUrl ? ` (${dashboardUrl})` : ""}`;
+  const dash = `the nodgate dashboard${dashboardUrl ? ` (${dashboardUrl})` : ""}`;
   let hint = "";
   if (reason === "user did not approve" || (reason.startsWith("flagged result not approved") && r.approvalActor === "timeout")) {
     hint = ` Ask the user to open ${dash} to answer approval requests, then try again.`;
@@ -145,10 +145,10 @@ export function blockMessage(r: Explainable, dashboardUrl?: string): string {
   } else if (reason === "default action" || reason.startsWith("matched policy") || reason.startsWith("result flagged")) {
     hint = ` The user can change this rule in ${dash}.`;
   }
-  return `Blocked by warden: ${explain(r)}${hint}`;
+  return `Blocked by nodgate: ${explain(r)}${hint}`;
 }
 
-/** Shown on an approval card: why warden is asking. */
+/** Shown on an approval card: why nodgate is asking. */
 export function explainAsk(input: {
   server: string;
   tool: string;

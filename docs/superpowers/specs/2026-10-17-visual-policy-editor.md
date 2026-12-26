@@ -1,6 +1,6 @@
 # Visual policy editor
 
-**Goal:** a user who has never seen YAML can read, change, preview and apply warden's rules from the dashboard. The YAML editor stays available as an "Advanced" mode.
+**Goal:** a user who has never seen YAML can read, change, preview and apply nodgate's rules from the dashboard. The YAML editor stays available as an "Advanced" mode.
 
 ## Server (`src/dashboard/server.ts`, new `src/policy/rules-doc.ts`)
 

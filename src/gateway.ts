@@ -7,7 +7,7 @@ import {
   type CallToolResult,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { PolicyRule, WardenConfig } from "./config/schema.js";
+import type { PolicyRule, NodgateConfig } from "./config/schema.js";
 import { expandHome } from "./config/load.js";
 import { decideCall, decideResult, type Decision } from "./policy/engine.js";
 import { globMatch } from "./policy/matcher.js";
@@ -28,7 +28,7 @@ export interface GatewayDownstream {
 }
 
 export interface GatewayDeps {
-  config: WardenConfig;
+  config: NodgateConfig;
   configPath: string;
   downstream: GatewayDownstream;
   registry: ToolRegistry;
@@ -60,7 +60,7 @@ export class Gateway {
 
   constructor(private deps: GatewayDeps) {
     this.server = new Server(
-      { name: "warden", version: "0.1.0" },
+      { name: "nodgate", version: "0.1.0" },
       { capabilities: { tools: { listChanged: true } } },
     );
     this.server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -118,7 +118,7 @@ export class Gateway {
         reason: `internal error (${msg})`, policyDecision: null, flags: [], forwarded: reached.forwarded,
         approvalActor: null, approvalMs: null, startTs, resultBytes: null, error: msg,
       });
-      return errResult(`Blocked by warden: internal error (${msg})`);
+      return errResult(`Blocked by nodgate: internal error (${msg})`);
     }
   }
 
@@ -255,7 +255,7 @@ export class Gateway {
     try {
       insertPolicyRule(this.deps.configPath, rule, at === -1 ? undefined : at);
     } catch (e) {
-      console.error(`[warden] failed to persist always-rule: ${(e as Error).message}`);
+      console.error(`[nodgate] failed to persist always-rule: ${(e as Error).message}`);
     }
     if (at === -1) policies.push(rule);
     else policies.splice(at, 0, rule);
@@ -300,7 +300,7 @@ export class Gateway {
         durationMs: Date.now() - r.startTs, error: r.error,
       });
     } catch (e) {
-      console.error(`[warden] audit write failed: ${(e as Error).message}`);
+      console.error(`[nodgate] audit write failed: ${(e as Error).message}`);
     }
   }
 }

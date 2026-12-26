@@ -103,13 +103,13 @@ describe("blockMessage", () => {
       row({ reason: "matched policy #0 (args phase)", ruleIndex: 0, rule: secretRule, flags: ["secret:aws-access-key"] }),
       "http://127.0.0.1:9977",
     );
-    expect(msg).toMatch(/^Blocked by warden: The request contains an AWS access key/);
-    expect(msg).toContain("The user can change this rule in the warden dashboard (http://127.0.0.1:9977).");
+    expect(msg).toMatch(/^Blocked by nodgate: The request contains an AWS access key/);
+    expect(msg).toContain("The user can change this rule in the nodgate dashboard (http://127.0.0.1:9977).");
   });
 
   it("on a timeout, tells the agent how to get unstuck; works without a dashboard url", () => {
     const msg = blockMessage(row({ reason: "user did not approve", approvalActor: "timeout" }));
-    expect(msg).toContain("Ask the user to open the warden dashboard to answer approval requests, then try again.");
+    expect(msg).toContain("Ask the user to open the nodgate dashboard to answer approval requests, then try again.");
   });
 
   it("does not suggest changing a rule when a person said no", () => {

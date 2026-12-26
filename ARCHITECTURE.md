@@ -1,4 +1,4 @@
-# warden — How It Works (every file, every folder)
+# nodgate — How It Works (every file, every folder)
 
 This document walks the whole codebase top to bottom: what each folder is for,
 what each file does, how a single tool call flows through the system, and how the
@@ -12,10 +12,10 @@ the *code*.
 
 ## 1. The one-paragraph mental model
 
-warden is a **single Node.js process** that sits in the middle of the road
+nodgate is a **single Node.js process** that sits in the middle of the road
 between an AI agent (Claude Code, Cursor, Claude Desktop…) and every **MCP
 server** that agent uses. The agent is configured to talk to exactly one MCP
-server: warden. warden connects to the *real* MCP servers behind it — local ones
+server: nodgate. nodgate connects to the *real* MCP servers behind it — local ones
 as child processes, remote ones over HTTP — and forwards tool calls, but only
 after each call passes through a **pipeline**: scan the arguments → check policy →
 maybe pause for human approval → forward to the real server → scan the result →
@@ -27,7 +27,7 @@ Everything else in the repo is one of those pipeline stages, the plumbing that
 wires them together, or tests.
 
 ```
-        ┌─────────────────────────── warden process ───────────────────────────┐
+        ┌─────────────────────────── nodgate process ───────────────────────────┐
 Agent ──┤ frontend (MCP server)  →  GATEWAY PIPELINE  →  downstream manager ─────┤──→ real MCP servers
 (stdio) │        ↑                     │  │  │  │                                 │   (child procs / HTTP)
         │   tool guard        scanner  policy approval audit                      │
@@ -42,7 +42,7 @@ Agent ──┤ frontend (MCP server)  →  GATEWAY PIPELINE  →  downstream ma
 
 | File | What it is |
 |------|-----------|
-| `package.json` | Project manifest. Scripts: `build` (tsc), `test` (vitest, e2e excluded), `test:e2e` (real spawned-process test), `dev` (run CLI via tsx). `bin.warden` → `dist/cli/index.js`. Node ≥ 20, ESM (`"type": "module"`). **Not published:** the `warden` name on npm belongs to an unrelated package. |
+| `package.json` | Project manifest. Scripts: `build` (tsc), `test` (vitest, e2e excluded), `test:e2e` (real spawned-process test), `dev` (run CLI via tsx). `bin.nodgate` → `dist/cli/index.js`. Node ≥ 20, ESM (`"type": "module"`). **Not published:** the `nodgate` name on npm belongs to an unrelated package. |
 | `tsconfig.json` | TypeScript config. `strict: true`, `module: NodeNext` (so relative imports inside `src/` end in `.js`), compiles `src/` → `dist/`. |
 | `vitest.config.ts` | Test runner config. Includes `tests/**/*.test.ts`; **excludes `tests/e2e/**` unless `E2E=1`** is set (so the normal `npm test` stays fast and the real-process test only runs on demand). |
 | `.gitignore` | Ignores `node_modules/`, `dist/`, `*.tsbuildinfo`. |
@@ -58,13 +58,13 @@ Each subfolder is one responsibility, and files are deliberately small so each
 one holds a single idea. The one exception is `dashboard/ui.ts`, which is the
 whole browser page in a single string.
 
-### 3.1 `src/config/` — reading `warden.yaml`
+### 3.1 `src/config/` — reading `nodgate.yaml`
 
-The single source of truth for warden's behavior is one YAML file. This folder
+The single source of truth for nodgate's behavior is one YAML file. This folder
 turns that file into validated, typed objects.
 
 - **`schema.ts`** — Zod schemas + TypeScript types for the whole config:
-  `WardenConfig`, `ServerConfig`, `PolicyRule`, `LimitRule`, `Match`, and the
+  `NodgateConfig`, `ServerConfig`, `PolicyRule`, `LimitRule`, `Match`, and the
   `Action = "allow" | "deny" | "approve"` union. Every field's default lives here
   (e.g. `defaults.action` = `"approve"`, `dashboard.port` = `9977`,
   `approval_timeout_ms` = `120000`, `audit.retention_days` = `30`,
@@ -122,10 +122,10 @@ is why it's the most heavily unit-tested part.
   `result_has_injection`).
   A `Decision` is `{ action, ruleIndex, rule, reason }` — `rule` is the matched
   rule itself, captured at decision time because an index goes stale when rules
-  are reordered; `reason` is what the user sees in a `Blocked by warden: …`
+  are reordered; `reason` is what the user sees in a `Blocked by nodgate: …`
   message.
 - **`writer.ts`** — `insertPolicyRule(configPath, rule, index?)`. Adds a rule to
-  `policies` in `warden.yaml`, **preserving your comments** (uses the `yaml`
+  `policies` in `nodgate.yaml`, **preserving your comments** (uses the `yaml`
   library's Document API, not a dumb re-serialize). With an `index` the rule goes
   before the rule at that position; otherwise at the end. Used by the "Always
   allow / Always deny" buttons.
@@ -191,20 +191,20 @@ and the scanner flags — into sentences people can read:
   blocked: the explanation plus what the user can do (change the rule, open the
   dashboard to approve, wait out a limit). A blocked *reply* says the tool
   already ran.
-- `explainAsk(...)` → the line on an approval card saying why warden is asking.
+- `explainAsk(...)` → the line on an approval card saying why nodgate is asking.
 
 Rules are numbered from 1 in this text, like the Simple editor's rule cards.
 
 ### 3.4 `src/audit/` — the notebook
 
 - **`store.ts`** — `AuditStore`, a thin wrapper over a SQLite database
-  (`better-sqlite3`) at `~/.warden/audit.db`. One row per tool call: timestamp,
+  (`better-sqlite3`) at `~/.nodgate/audit.db`. One row per tool call: timestamp,
   server, tool, redacted args, decision, matched rule (`rule_index` and
   `rule_json`, the rule as it was when it decided), the decision `reason`,
   scanner flags, whether it was forwarded, approval actor + latency, result size,
   duration, error.
   Methods: `insert`, `query(filter)` (newest-first, used by the dashboard and
-  `warden export`), `countForwardedSince` / `forwardedToolsSince` (used for rate
+  `nodgate export`), `countForwardedSince` / `forwardedToolsSince` (used for rate
   limiting), `toolPin` / `pinTool` (the tool guard's pins), `purgeOlderThan`
   (retention), `close`. `redactSecrets(text)` replaces any `SECRET_PATTERNS` match
   with `[REDACTED:<flag>]` **before** anything is written — secrets never hit disk
@@ -281,10 +281,10 @@ agent connects to) and wires the request handlers:
      `forwarded: true` in the audit record).
   7. **Scan result** → `scanResult`, then `decideResult(...)` may block it or
      escalate to a second approval.
-  8. **Audit** → write the row. Return the result — or a `Blocked by warden: …`
+  8. **Audit** → write the row. Return the result — or a `Blocked by nodgate: …`
      error (worded by `blockMessage`) if any stage denied.
   The whole thing is wrapped so **any thrown error fails closed** (denies +
-  audits). A downstream *tool* failing (not warden's fault) is reported distinctly
+  audits). A downstream *tool* failing (not nodgate's fault) is reported distinctly
   as `Tool call failed: …` with `decision: allow, forwarded: true`, so the audit
   trail stays honest about who decided what.
 
@@ -319,7 +319,7 @@ stored args were redacted while the proposed policy has `match.args` rules (the
 replay may not match the original exactly). Each changed call is added to
 `changes` as `{ server, tool, from, to, reason, ruleIndex }`, so the new rule that
 caused it is named. `formatSimulation(result)` renders the human-readable report
-that `warden simulate` prints; `--json` emits the raw `SimResult` instead.
+that `nodgate simulate` prints; `--json` emits the raw `SimResult` instead.
 
 ### 3.10 `src/dashboard/` — the localhost UI
 
@@ -342,7 +342,7 @@ that `warden simulate` prints; `--json` emits the raw `SimResult` instead.
   `POST /api/policy/apply`. Preview and apply accept either `{yaml}` or `{rules}`.
   Apply returns 409 if `hash` is stale, and 400 if the YAML is invalid or if
   `servers`, `audit`, `dashboard` or `approval_timeout_ms` differ from the file on
-  disk — a page must never change which commands warden spawns. It writes the
+  disk — a page must never change which commands nodgate spawns. It writes the
   file **in place** (not tmp + rename: `fs.watch` follows the inode on
   Linux/macOS, so a rename would silently stop hot-reload), and the existing
   `watchPolicies` picks the change up.
@@ -373,41 +373,41 @@ that `warden simulate` prints; `--json` emits the raw `SimResult` instead.
 ### 3.12 `src/cli/` — the command-line entry
 
 - **`index.ts`** — the `commander` program. Subcommands:
-  - `warden start --config warden.yaml` — the main event: builds the whole stack
+  - `nodgate start --config nodgate.yaml` — the main event: builds the whole stack
     and runs it.
-  - `warden simulate [--config <path>] [--json] [--limit <n>]` — replays recent
+  - `nodgate simulate [--config <path>] [--json] [--limit <n>]` — replays recent
     audit rows (`--limit`, default 5000) against the proposed config and prints
     the report (or the raw `SimResult` with `--json`).
-  - `warden status` — reads the state file, pings the dashboard health endpoint.
-  - `warden export --config …` — dumps the audit log as JSONL to **stdout**
+  - `nodgate status` — reads the state file, pings the dashboard health endpoint.
+  - `nodgate export --config …` — dumps the audit log as JSONL to **stdout**
     (data on stdout, because that subcommand isn't the MCP channel).
-  - `warden import --client <kind>` — migrate a client config (see below).
+  - `nodgate import --client <kind>` — migrate a client config (see below).
 - **`start.ts`** — `startGateway(configPath, frontendTransport?)`, the
   wiring layer. Constructs audit + approvals + downstream + registry + tool guard
   + gateway + dashboard, wires `notifyPending` to the approval `"pending"` event
   and tool alerts to stderr and the dashboard banner, starts a retention purge
   timer, and connects the frontend transport (real stdio by default; the tests
   inject an in-memory transport). Also `watchPolicies(...)`, which watches
-  `warden.yaml` and **hot-reloads** `policies`, `limits`, `defaults` and `scanner`
+  `nodgate.yaml` and **hot-reloads** `policies`, `limits`, `defaults` and `scanner`
   into the live config (keeping the last-good version if you save a broken file),
-  and `stateFilePath()` (`~/.warden/state.json`, overridable via
-  `WARDEN_STATE_FILE`). On startup failure it tears down everything it already
+  and `stateFilePath()` (`~/.nodgate/state.json`, overridable via
+  `NODGATE_STATE_FILE`). On startup failure it tears down everything it already
   allocated.
 - **`import.ts`** — the migration helpers. `partitionServers(clientCfg)` splits an
   existing `mcpServers` block (Claude Desktop / Claude Code / Cursor) into servers
-  warden can front (local `command`, remote HTTP `url`) and ones it cannot (the
-  legacy SSE transport). `buildWardenYaml` writes the former into a `warden.yaml`;
-  `swapToWarden` rewrites the client config to a single `warden` entry plus any
+  nodgate can front (local `command`, remote HTTP `url`) and ones it cannot (the
+  legacy SSE transport). `buildNodgateYaml` writes the former into a `nodgate.yaml`;
+  `swapToNodgate` rewrites the client config to a single `nodgate` entry plus any
   unsupported servers, which are kept rather than dropped. `selfLaunch` is how the
-  client is told to start warden: **this installation, by absolute path** — never
-  `npx warden`, which would run whatever package holds that name. `runImport`
+  client is told to start nodgate: **this installation, by absolute path** — never
+  `npx nodgate`, which would run whatever package holds that name. `runImport`
   ties it together and (with `--apply`) backs up the original before swapping.
-  Skips any server literally named `warden` so re-importing can't nest warden
+  Skips any server literally named `nodgate` so re-importing can't nest nodgate
   inside itself.
 
 **Import surface note:** stdout is the MCP protocol channel. Every human log in
 the whole codebase goes to `console.error` (stderr). The deliberate stdout writers
-are `warden export` and `warden simulate`.
+are `nodgate export` and `nodgate simulate`.
 
 ---
 
@@ -437,7 +437,7 @@ current count; the real-process e2e runs only with `E2E=1`.
 | `gateway.test.ts` | the whole pipeline: allow/deny/approve/secret/injection/rate-limit/fail-closed, where "always" rules land, the audited rule snapshot. |
 | `dashboard.test.ts` | routes, SSE, 404s, Host-guard, CSRF, XSS escaping, policy API, tool alerts. |
 | `start.test.ts` | full stack over in-memory transport: hot-reload, teardown, a poisoned server blocked then trusted. |
-| `import.test.ts` | config conversion, remote and unsupported servers, backup-before-swap, idempotent warden-skip, launch command. |
+| `import.test.ts` | config conversion, remote and unsupported servers, backup-before-swap, idempotent nodgate-skip, launch command. |
 | `e2e/smoke.test.ts` | **real spawned `dist/cli/index.js` gateway** over stdio: list/allow/deny/export. Runs only with `E2E=1`. |
 | `fixtures/echo-server.mjs` | a tiny real MCP server (tools `echo`/`danger`/`crash`/`slow`) used as a fake downstream in several tests **and** the live demo. |
 | `fixtures/poisoned-server.mjs` | a real MCP server whose `add` tool carries hidden instructions in its description. |
@@ -446,31 +446,31 @@ current count; the real-process e2e runs only with `E2E=1`.
 
 ## 5. `demo/` — the live playground (committed)
 
-- **`warden.yaml`** — a demo policy: runs the echo fixture as a fake third-party
+- **`nodgate.yaml`** — a demo policy: runs the echo fixture as a fake third-party
   server, allows nothing by default (so `echo` triggers an approval card), denies
   `danger`, denies anything with a secret.
-- **`driver.mjs`** — pretends to be an AI agent. Spawns the real built warden,
+- **`driver.mjs`** — pretends to be an AI agent. Spawns the real built nodgate,
   connects as an MCP client, and makes four calls (list → echo/approve →
   danger/deny → secret/deny) with pauses so you can watch the dashboard.
-- **`warden-fs.yaml`** — the real-world demo, as a **template**: warden in front
+- **`nodgate-fs.yaml`** — the real-world demo, as a **template**: nodgate in front
   of the official filesystem MCP server, which is given the whole sandbox while
   the policy allows writes only under `allowed/`. `__SANDBOX__` stands for the
   sandbox path.
 - **`fs-driver.mjs`** — the agent driver for the filesystem demo. Fills the
   template in for this machine (written to the gitignored
-  `demo/fs-sandbox/warden-fs.yaml`), then proves warden (not the server) blocks an
+  `demo/fs-sandbox/nodgate-fs.yaml`), then proves nodgate (not the server) blocks an
   out-of-scope write and a secret-bearing write, while allowing an in-scope one.
 
 ---
 
 ## 6. `docs/` — the paper trail
 
-- `docs/superpowers/specs/2026-07-05-warden-mcp-gateway-design.md` — the original
+- `docs/superpowers/specs/2026-07-05-nodgate-mcp-gateway-design.md` — the original
   design spec (architecture, policy semantics, error handling, the secret-deny
   precedence decision). The other files in `specs/` are the design notes for each
   later feature. They record what was decided at the time; where they differ from
   this file, the code and this file are current.
-- `docs/superpowers/plans/2026-07-05-warden-mcp-gateway.md` — the 16-task
+- `docs/superpowers/plans/2026-07-05-nodgate-mcp-gateway.md` — the 16-task
   implementation plan the first version was built from (TDD, step by step).
 - `docs/superpowers/FOLLOWUPS.md` — the honest backlog: known gaps and next ideas.
 
@@ -478,7 +478,7 @@ current count; the real-process e2e runs only with `E2E=1`.
 
 ## 7. One call, end to end (worked example)
 
-You run `warden start`. Your agent asks to call `write_file` with
+You run `nodgate start`. Your agent asks to call `write_file` with
 `{ path: "/etc/hosts", content: "..." }`:
 
 1. **Frontend** (`gateway.ts`) receives the MCP `tools/call`.
@@ -489,7 +489,7 @@ You run `warden start`. Your agent asks to call `write_file` with
    only under `~/projects/**`, so the first match is… whatever matched. Then the
    `path:` flag meets a `deny`-on-secret rule → **escalates to deny**.
 5. **Audit** (`store.ts`) records: deny, the flag, the rule, `forwarded: false`.
-6. **Frontend** returns `Blocked by warden: The request contains a file path
+6. **Frontend** returns `Blocked by nodgate: The request contains a file path
    outside the allowed folders, which rule … blocks. …` to the agent. The file is
    never touched. You see the blocked call, with the same sentence, in the
    dashboard.
@@ -505,4 +505,4 @@ for your click before doing anything.
 1. `src/gateway.ts` — read `pipeline`; it names every stage in order.
 2. `src/policy/engine.ts` — the decision logic those stages call.
 3. `src/config/schema.ts` — the shape of everything.
-4. `demo/driver.mjs` + `demo/warden.yaml` — see it move.
+4. `demo/driver.mjs` + `demo/nodgate.yaml` — see it move.

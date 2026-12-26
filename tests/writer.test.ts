@@ -6,7 +6,7 @@ import { insertPolicyRule } from "../src/policy/writer.js";
 import { loadConfig } from "../src/config/load.js";
 
 const setup = (yaml: string) => {
-  const p = path.join(mkdtempSync(path.join(tmpdir(), "warden-w-")), "warden.yaml");
+  const p = path.join(mkdtempSync(path.join(tmpdir(), "nodgate-w-")), "nodgate.yaml");
   writeFileSync(p, yaml);
   return p;
 };

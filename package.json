@@ -1,11 +1,11 @@
 {
-  "name": "warden",
+  "name": "nodgate",
   "version": "0.1.0",
   "description": "Security gateway for MCP: policy, human approval, scanning, and audit for agent tool calls",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "warden": "dist/cli/index.js"
+    "nodgate": "dist/cli/index.js"
   },
   "engines": {
     "node": ">=20"

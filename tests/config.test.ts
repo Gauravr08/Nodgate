@@ -5,10 +5,10 @@ import path from "node:path";
 import { loadConfig, ConfigError, expandHome } from "../src/config/load.js";
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), "warden-")); });
+beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), "nodgate-")); });
 
 const write = (yaml: string) => {
-  const p = path.join(dir, "warden.yaml");
+  const p = path.join(dir, "nodgate.yaml");
   writeFileSync(p, yaml);
   return p;
 };
@@ -31,7 +31,7 @@ policies:
     expect(cfg.approval_timeout_ms).toBe(120000);
     expect(cfg.dashboard.port).toBe(9977);
     expect(cfg.audit.retention_days).toBe(30);
-    expect(cfg.audit.db_path).toBe(path.join(homedir(), ".warden/audit.db"));
+    expect(cfg.audit.db_path).toBe(path.join(homedir(), ".nodgate/audit.db"));
     expect(cfg.policies).toHaveLength(1);
   });
 
@@ -48,8 +48,8 @@ policies:
   it("throws ConfigError on unset env var", () => {
     expect(() => loadConfig(write(`
 servers:
-  x: { command: node, env: { K: "\${WARDEN_NO_SUCH_VAR}" } }
-`))).toThrowError(/WARDEN_NO_SUCH_VAR/);
+  x: { command: node, env: { K: "\${NODGATE_NO_SUCH_VAR}" } }
+`))).toThrowError(/NODGATE_NO_SUCH_VAR/);
   });
 });
 
@@ -88,16 +88,16 @@ describe("resolveServerEnv: false", () => {
 servers:
   hosted:
     url: "https://mcp.example.com/mcp"
-    headers: { Authorization: "Bearer \${WARDEN_NO_SUCH_VAR}" }
-  local: { command: node, env: { K: "\${WARDEN_NO_SUCH_VAR}" } }
+    headers: { Authorization: "Bearer \${NODGATE_NO_SUCH_VAR}" }
+  local: { command: node, env: { K: "\${NODGATE_NO_SUCH_VAR}" } }
 policies:
   - match: { server: hosted }
     action: allow
 `;
-    expect(() => loadConfig(write(yaml))).toThrowError(/WARDEN_NO_SUCH_VAR/);
+    expect(() => loadConfig(write(yaml))).toThrowError(/NODGATE_NO_SUCH_VAR/);
     const cfg = loadConfig(write(yaml), { resolveServerEnv: false });
     expect(cfg.policies).toHaveLength(1);
-    expect(cfg.servers.hosted.headers!.Authorization).toBe("Bearer \${WARDEN_NO_SUCH_VAR}");
+    expect(cfg.servers.hosted.headers!.Authorization).toBe("Bearer \${NODGATE_NO_SUCH_VAR}");
   });
 });
 

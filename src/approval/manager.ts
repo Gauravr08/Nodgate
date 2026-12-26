@@ -9,7 +9,7 @@ export interface PendingApproval {
   flags: string[];
   createdTs: number;
   phase: "call" | "result";
-  /** Plain-English reason warden is asking, shown on the approval card. */
+  /** Plain-English reason nodgate is asking, shown on the approval card. */
   why?: string;
 }
 

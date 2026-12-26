@@ -63,7 +63,7 @@ describe("AuditStore policy_decision", () => {
   });
 
   it("migrates a db created without the policy_decision column", () => {
-    const dbPath = path.join(mkdtempSync(path.join(tmpdir(), "warden-mig-")), "audit.db");
+    const dbPath = path.join(mkdtempSync(path.join(tmpdir(), "nodgate-mig-")), "audit.db");
     const old = new Database(dbPath);
     old.exec(`CREATE TABLE audit (
       id TEXT PRIMARY KEY, ts INTEGER NOT NULL, server TEXT NOT NULL, tool TEXT NOT NULL,
@@ -85,7 +85,7 @@ describe("AuditStore policy_decision", () => {
 
 describe("AuditStore reason-column migration", () => {
   it("adds the reason column to a pre-existing db that lacks it", () => {
-    const dbPath = path.join(mkdtempSync(path.join(tmpdir(), "warden-mig-")), "audit.db");
+    const dbPath = path.join(mkdtempSync(path.join(tmpdir(), "nodgate-mig-")), "audit.db");
     // Simulate an OLD db created before the reason column existed.
     const old = new Database(dbPath);
     old.exec(`CREATE TABLE audit (

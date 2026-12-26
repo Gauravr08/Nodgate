@@ -43,7 +43,7 @@ export const LimitRuleSchema = z.object({
 });
 export type LimitRule = z.infer<typeof LimitRuleSchema>;
 
-export const WardenConfigSchema = z.object({
+export const NodgateConfigSchema = z.object({
   servers: z.record(z.string(), ServerConfigSchema).default({}),
   defaults: z.object({ action: ActionSchema }).default({ action: "approve" }),
   policies: z.array(PolicyRuleSchema).default([]),
@@ -59,9 +59,9 @@ export const WardenConfigSchema = z.object({
   dashboard: z.object({ port: z.number().int().default(9977) }).default({ port: 9977 }),
   audit: z
     .object({
-      db_path: z.string().default("~/.warden/audit.db"),
+      db_path: z.string().default("~/.nodgate/audit.db"),
       retention_days: z.number().int().positive().default(30),
     })
-    .default({ db_path: "~/.warden/audit.db", retention_days: 30 }),
+    .default({ db_path: "~/.nodgate/audit.db", retention_days: 30 }),
 });
-export type WardenConfig = z.infer<typeof WardenConfigSchema>;
+export type NodgateConfig = z.infer<typeof NodgateConfigSchema>;

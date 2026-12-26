@@ -11,7 +11,7 @@ import { loadConfig } from "../src/config/load.js";
 const fixture = path.resolve("tests/fixtures/echo-server.mjs").replace(/\\/g, "/");
 
 function writeConfig(dir: string, dbPath: string): string {
-  const configPath = path.join(dir, "warden.yaml");
+  const configPath = path.join(dir, "nodgate.yaml");
   writeFileSync(configPath, `
 servers:
   echo:
@@ -29,12 +29,12 @@ audit: { db_path: ${JSON.stringify(dbPath)} }
 
 describe("startGateway integration", () => {
   it("serves the full stack: list, allow, deny, audit", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "warden-s-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "nodgate-s-"));
     const dbPath = path.join(dir, "audit.db").replace(/\\/g, "/");
     const configPath = writeConfig(dir, dbPath);
 
-    const prevStateEnv = process.env.WARDEN_STATE_FILE;
-    process.env.WARDEN_STATE_FILE = path.join(dir, "state.json");
+    const prevStateEnv = process.env.NODGATE_STATE_FILE;
+    process.env.NODGATE_STATE_FILE = path.join(dir, "state.json");
     try {
       const [clientT, serverT] = InMemoryTransport.createLinkedPair();
       const running = await startGateway(configPath, serverT);
@@ -48,7 +48,7 @@ describe("startGateway integration", () => {
       expect(JSON.stringify(ok)).toContain("through the stack");
 
       const blocked = await client.callTool({ name: "danger", arguments: { target: "x" } });
-      expect(JSON.stringify(blocked)).toContain("Blocked by warden");
+      expect(JSON.stringify(blocked)).toContain("Blocked by nodgate");
 
       await client.close();
       await running.close();
@@ -57,18 +57,18 @@ describe("startGateway integration", () => {
       expect(audit.query()).toHaveLength(2);
       audit.close();
     } finally {
-      if (prevStateEnv === undefined) delete process.env.WARDEN_STATE_FILE;
-      else process.env.WARDEN_STATE_FILE = prevStateEnv;
+      if (prevStateEnv === undefined) delete process.env.NODGATE_STATE_FILE;
+      else process.env.NODGATE_STATE_FILE = prevStateEnv;
     }
   }, 30000);
 
   it("applying a policy via the dashboard API hot-reloads the live config", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "warden-a-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "nodgate-a-"));
     const dbPath = path.join(dir, "audit.db").replace(/\\/g, "/");
     const configPath = writeConfig(dir, dbPath);
 
-    const prevStateEnv = process.env.WARDEN_STATE_FILE;
-    process.env.WARDEN_STATE_FILE = path.join(dir, "state.json");
+    const prevStateEnv = process.env.NODGATE_STATE_FILE;
+    process.env.NODGATE_STATE_FILE = path.join(dir, "state.json");
     try {
       const [clientT, serverT] = InMemoryTransport.createLinkedPair();
       const running = await startGateway(configPath, serverT);
@@ -90,7 +90,7 @@ describe("startGateway integration", () => {
       await vi.waitFor(
         async () => {
           const r = await client.callTool({ name: "echo", arguments: { message: "after" } });
-          expect(JSON.stringify(r)).toContain("Blocked by warden");
+          expect(JSON.stringify(r)).toContain("Blocked by nodgate");
         },
         { timeout: 5000, interval: 100 },
       );
@@ -98,18 +98,18 @@ describe("startGateway integration", () => {
       await client.close();
       await running.close();
     } finally {
-      if (prevStateEnv === undefined) delete process.env.WARDEN_STATE_FILE;
-      else process.env.WARDEN_STATE_FILE = prevStateEnv;
+      if (prevStateEnv === undefined) delete process.env.NODGATE_STATE_FILE;
+      else process.env.NODGATE_STATE_FILE = prevStateEnv;
     }
   }, 30000);
 
   it("tears itself down when the agent disconnects (no orphan)", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "warden-d-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "nodgate-d-"));
     const dbPath = path.join(dir, "audit.db").replace(/\\/g, "/");
     const configPath = writeConfig(dir, dbPath);
 
-    const prevStateEnv = process.env.WARDEN_STATE_FILE;
-    process.env.WARDEN_STATE_FILE = path.join(dir, "state.json");
+    const prevStateEnv = process.env.NODGATE_STATE_FILE;
+    process.env.NODGATE_STATE_FILE = path.join(dir, "state.json");
     try {
       const [clientT, serverT] = InMemoryTransport.createLinkedPair();
       let frontendClosed = false;
@@ -123,7 +123,7 @@ describe("startGateway integration", () => {
       const health = await fetch(`http://127.0.0.1:${running.dashboardPort}/api/health`);
       expect((await health.json()).ok).toBe(true);
 
-      // agent disconnects → warden should tear itself down and fire the exit hook
+      // agent disconnects → nodgate should tear itself down and fire the exit hook
       await client.close();
       await vi.waitFor(() => expect(frontendClosed).toBe(true), { timeout: 5000, interval: 50 });
 
@@ -133,18 +133,18 @@ describe("startGateway integration", () => {
       ).rejects.toThrow();
       await running.close(); // idempotent
     } finally {
-      if (prevStateEnv === undefined) delete process.env.WARDEN_STATE_FILE;
-      else process.env.WARDEN_STATE_FILE = prevStateEnv;
+      if (prevStateEnv === undefined) delete process.env.NODGATE_STATE_FILE;
+      else process.env.NODGATE_STATE_FILE = prevStateEnv;
     }
   }, 30000);
 });
 
 describe("tool-definition guard, full stack", () => {
   it("block mode hides a poisoned tool from the agent until it is trusted in the dashboard", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "warden-p-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "nodgate-p-"));
     const dbPath = path.join(dir, "audit.db").replace(/\\/g, "/");
     const poisoned = path.resolve("tests/fixtures/poisoned-server.mjs").replace(/\\/g, "/");
-    const configPath = path.join(dir, "warden.yaml");
+    const configPath = path.join(dir, "nodgate.yaml");
     writeFileSync(configPath, `
 servers:
   math:
@@ -156,8 +156,8 @@ dashboard: { port: 0 }
 audit: { db_path: ${JSON.stringify(dbPath)} }
 `);
 
-    const prevStateEnv = process.env.WARDEN_STATE_FILE;
-    process.env.WARDEN_STATE_FILE = path.join(dir, "state.json");
+    const prevStateEnv = process.env.NODGATE_STATE_FILE;
+    process.env.NODGATE_STATE_FILE = path.join(dir, "state.json");
     try {
       const [clientT, serverT] = InMemoryTransport.createLinkedPair();
       const running = await startGateway(configPath, serverT);
@@ -185,16 +185,16 @@ audit: { db_path: ${JSON.stringify(dbPath)} }
       await client.close();
       await running.close();
     } finally {
-      if (prevStateEnv === undefined) delete process.env.WARDEN_STATE_FILE;
-      else process.env.WARDEN_STATE_FILE = prevStateEnv;
+      if (prevStateEnv === undefined) delete process.env.NODGATE_STATE_FILE;
+      else process.env.NODGATE_STATE_FILE = prevStateEnv;
     }
   }, 30000);
 });
 
 describe("watchPolicies", () => {
   it("reloads valid changes and keeps last-good on invalid", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "warden-w-"));
-    const configPath = path.join(dir, "warden.yaml");
+    const dir = mkdtempSync(path.join(tmpdir(), "nodgate-w-"));
+    const configPath = path.join(dir, "nodgate.yaml");
     writeFileSync(configPath, "policies: []\n");
     const live = loadConfig(configPath);
     const warnings: string[] = [];

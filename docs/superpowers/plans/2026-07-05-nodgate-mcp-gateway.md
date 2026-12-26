@@ -1,21 +1,21 @@
-# Warden MCP Security Gateway Implementation Plan
+# Nodgate MCP Security Gateway Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build `warden`, an open-source MCP security gateway: single Node/TS process that sits between an agent client and all MCP servers, enforcing policy (allow/deny/approve), human approval via localhost dashboard, heuristic scanning, and a SQLite audit log.
+**Goal:** Build `nodgate`, an open-source MCP security gateway: single Node/TS process that sits between an agent client and all MCP servers, enforcing policy (allow/deny/approve), human approval via localhost dashboard, heuristic scanning, and a SQLite audit log.
 
-**Architecture:** Central hub. Agent client connects to warden over stdio as its only MCP server. Warden spawns downstream MCP servers as child processes, aggregates their tools, and pipes every `tools/call` through: scan args → policy engine → (approval) → downstream → scan result → audit.
+**Architecture:** Central hub. Agent client connects to nodgate over stdio as its only MCP server. Nodgate spawns downstream MCP servers as child processes, aggregates their tools, and pipes every `tools/call` through: scan args → policy engine → (approval) → downstream → scan result → audit.
 
 **Tech Stack:** TypeScript (strict, NodeNext ESM), `@modelcontextprotocol/sdk`, `better-sqlite3`, `yaml`, `zod`, `picomatch`, `commander`, `node-notifier`, `vitest`, `tsx`.
 
 ## Global Constraints
 
 - Node >= 20; `"type": "module"`; tsconfig `module: NodeNext`, `strict: true`.
-- License MIT. Package name `warden` (working name — check npm availability before publish; do not block on it).
+- License MIT. Package name `nodgate` (working name — check npm availability before publish; do not block on it).
 - **Fail closed everywhere:** any internal error during a tool call → deny with error result, audited.
 - **stdout is the MCP protocol channel.** All human logging goes to `console.error` (stderr). Never `console.log` in gateway/CLI paths.
-- Deny message copy, verbatim: `Blocked by warden: <reason>`. Approval-timeout reason, verbatim: `user did not approve`.
-- Defaults: approval timeout `120000` ms; dashboard port `9977` (auto-increment on conflict, up to +20); audit db `~/.warden/audit.db`; retention 30 days.
+- Deny message copy, verbatim: `Blocked by nodgate: <reason>`. Approval-timeout reason, verbatim: `user did not approve`.
+- Defaults: approval timeout `120000` ms; dashboard port `9977` (auto-increment on conflict, up to +20); audit db `~/.nodgate/audit.db`; retention 30 days.
 - Relative imports inside `src/` use `.js` extensions (NodeNext). Tests import from `../src/....js` too — vitest resolves them.
 - Commit after every task (steps show exact commands). Conventional Commits style subjects.
 
@@ -24,8 +24,8 @@
 ```
 package.json  tsconfig.json  vitest.config.ts  .gitignore  LICENSE  README.md
 src/
-  config/schema.ts      zod schemas + WardenConfig type
-  config/load.ts        load/parse/validate warden.yaml, ${ENV} + ~ expansion
+  config/schema.ts      zod schemas + NodgateConfig type
+  config/load.ts        load/parse/validate nodgate.yaml, ${ENV} + ~ expansion
   policy/matcher.ts     glob + dot-path arg matching
   policy/engine.ts      evaluate() / evaluateResultPhase()
   policy/writer.ts      appendPolicyRule() preserving YAML comments
@@ -66,12 +66,12 @@ tests/
 `package.json`:
 ```json
 {
-  "name": "warden",
+  "name": "nodgate",
   "version": "0.1.0",
   "description": "Security gateway for MCP: policy, human approval, scanning, and audit for agent tool calls",
   "license": "MIT",
   "type": "module",
-  "bin": { "warden": "dist/cli/index.js" },
+  "bin": { "nodgate": "dist/cli/index.js" },
   "engines": { "node": ">=20" },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -119,7 +119,7 @@ dist/
 *.tsbuildinfo
 ```
 
-`LICENSE`: standard MIT text, copyright line `Copyright (c) 2026 warden contributors`.
+`LICENSE`: standard MIT text, copyright line `Copyright (c) 2026 nodgate contributors`.
 
 - [ ] **Step 2: Install dependencies**
 
@@ -164,8 +164,8 @@ git commit -m "chore: scaffold TypeScript project with vitest toolchain"
 
 **Interfaces:**
 - Produces:
-  - `WardenConfig`, `ServerConfig`, `PolicyRule`, `LimitRule`, `Action = "allow"|"deny"|"approve"` (from `schema.ts`)
-  - `loadConfig(configPath: string): WardenConfig` — throws `ConfigError` with readable message (YAML errors include line/col from the `yaml` lib)
+  - `NodgateConfig`, `ServerConfig`, `PolicyRule`, `LimitRule`, `Action = "allow"|"deny"|"approve"` (from `schema.ts`)
+  - `loadConfig(configPath: string): NodgateConfig` — throws `ConfigError` with readable message (YAML errors include line/col from the `yaml` lib)
   - `expandEnv(s: string): string`, `expandHome(p: string): string` (from `load.ts`)
 
 - [ ] **Step 1: Write failing tests**
@@ -179,10 +179,10 @@ import path from "node:path";
 import { loadConfig, ConfigError, expandHome } from "../src/config/load.js";
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), "warden-")); });
+beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), "nodgate-")); });
 
 const write = (yaml: string) => {
-  const p = path.join(dir, "warden.yaml");
+  const p = path.join(dir, "nodgate.yaml");
   writeFileSync(p, yaml);
   return p;
 };
@@ -205,7 +205,7 @@ policies:
     expect(cfg.approval_timeout_ms).toBe(120000);
     expect(cfg.dashboard.port).toBe(9977);
     expect(cfg.audit.retention_days).toBe(30);
-    expect(cfg.audit.db_path).toBe(path.join(homedir(), ".warden/audit.db"));
+    expect(cfg.audit.db_path).toBe(path.join(homedir(), ".nodgate/audit.db"));
     expect(cfg.policies).toHaveLength(1);
   });
 
@@ -222,8 +222,8 @@ policies:
   it("throws ConfigError on unset env var", () => {
     expect(() => loadConfig(write(`
 servers:
-  x: { command: node, env: { K: "\${WARDEN_NO_SUCH_VAR}" } }
-`))).toThrowError(/WARDEN_NO_SUCH_VAR/);
+  x: { command: node, env: { K: "\${NODGATE_NO_SUCH_VAR}" } }
+`))).toThrowError(/NODGATE_NO_SUCH_VAR/);
   });
 });
 
@@ -277,7 +277,7 @@ export const LimitRuleSchema = z.object({
 });
 export type LimitRule = z.infer<typeof LimitRuleSchema>;
 
-export const WardenConfigSchema = z.object({
+export const NodgateConfigSchema = z.object({
   servers: z.record(ServerConfigSchema).default({}),
   defaults: z.object({ action: ActionSchema }).default({ action: "approve" }),
   policies: z.array(PolicyRuleSchema).default([]),
@@ -287,12 +287,12 @@ export const WardenConfigSchema = z.object({
   dashboard: z.object({ port: z.number().int().default(9977) }).default({ port: 9977 }),
   audit: z
     .object({
-      db_path: z.string().default("~/.warden/audit.db"),
+      db_path: z.string().default("~/.nodgate/audit.db"),
       retention_days: z.number().int().positive().default(30),
     })
     .default({}),
 });
-export type WardenConfig = z.infer<typeof WardenConfigSchema>;
+export type NodgateConfig = z.infer<typeof NodgateConfigSchema>;
 ```
 
 `src/config/load.ts`:
@@ -301,7 +301,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
-import { WardenConfigSchema, type WardenConfig } from "./schema.js";
+import { NodgateConfigSchema, type NodgateConfig } from "./schema.js";
 
 export class ConfigError extends Error {}
 
@@ -319,7 +319,7 @@ export function expandHome(p: string): string {
   return p;
 }
 
-export function loadConfig(configPath: string): WardenConfig {
+export function loadConfig(configPath: string): NodgateConfig {
   let raw: string;
   try {
     raw = readFileSync(configPath, "utf8");
@@ -332,7 +332,7 @@ export function loadConfig(configPath: string): WardenConfig {
   } catch (e) {
     throw new ConfigError(`YAML error in ${configPath}: ${(e as Error).message}`);
   }
-  const parsed = WardenConfigSchema.safeParse(doc ?? {});
+  const parsed = NodgateConfigSchema.safeParse(doc ?? {});
   if (!parsed.success) {
     const issues = parsed.error.issues
       .map((i) => `  ${i.path.join(".")}: ${i.message}`)
@@ -1257,7 +1257,7 @@ import { appendPolicyRule } from "../src/policy/writer.js";
 import { loadConfig } from "../src/config/load.js";
 
 const setup = (yaml: string) => {
-  const p = path.join(mkdtempSync(path.join(tmpdir(), "warden-w-")), "warden.yaml");
+  const p = path.join(mkdtempSync(path.join(tmpdir(), "nodgate-w-")), "nodgate.yaml");
   writeFileSync(p, yaml);
   return p;
 };
@@ -1467,7 +1467,7 @@ export class DownstreamManager extends EventEmitter {
         try {
           await this.startOne(name);
         } catch (e) {
-          console.error(`[warden] failed to start ${name}: ${(e as Error).message}`);
+          console.error(`[nodgate] failed to start ${name}: ${(e as Error).message}`);
           this.setState(name, "degraded");
         }
       }),
@@ -1508,7 +1508,7 @@ export class DownstreamManager extends EventEmitter {
       args: cfg.args,
       env: { ...(process.env as Record<string, string>), ...cfg.env },
     });
-    const client = new Client({ name: "warden", version: "0.1.0" }, { capabilities: {} });
+    const client = new Client({ name: "nodgate", version: "0.1.0" }, { capabilities: {} });
     await client.connect(transport);
     client.onclose = () => {
       void this.handleExit(name);
@@ -1528,7 +1528,7 @@ export class DownstreamManager extends EventEmitter {
     this.restartCounts.set(name, count);
     if (count > MAX_RESTARTS) {
       this.setState(name, "degraded");
-      console.error(`[warden] ${name} degraded after ${MAX_RESTARTS} restarts`);
+      console.error(`[nodgate] ${name} degraded after ${MAX_RESTARTS} restarts`);
       return;
     }
     this.setState(name, "starting");
@@ -1536,7 +1536,7 @@ export class DownstreamManager extends EventEmitter {
     try {
       await this.startOne(name);
     } catch (e) {
-      console.error(`[warden] restart of ${name} failed: ${(e as Error).message}`);
+      console.error(`[nodgate] restart of ${name} failed: ${(e as Error).message}`);
       this.setState(name, "degraded");
     }
   }
@@ -1685,7 +1685,7 @@ git commit -m "feat: tool registry with collision prefixing and route resolution
       on(event: "toolsChanged", fn: (server: string) => void): unknown;
     }
     interface GatewayDeps {
-      config: WardenConfig; configPath: string;
+      config: NodgateConfig; configPath: string;
       downstream: GatewayDownstream; registry: ToolRegistry;
       approvals: ApprovalManager; audit: AuditStore;
     }
@@ -1696,7 +1696,7 @@ git commit -m "feat: tool registry with collision prefixing and route resolution
       callTool(exposedName: string, args: Record<string, unknown>): Promise<CallToolResult>
     }
     ```
-- Pipeline order (spec §2): scan args → evaluate → rate limit → approval → forward → scan result → result-phase policy → audit → return. Fail closed: any thrown error → deny result `Blocked by warden: internal error (...)`, audited.
+- Pipeline order (spec §2): scan args → evaluate → rate limit → approval → forward → scan result → result-phase policy → audit → return. Fail closed: any thrown error → deny result `Blocked by nodgate: internal error (...)`, audited.
 
 - [ ] **Step 1: Write failing tests**
 
@@ -1713,7 +1713,7 @@ import { Gateway, type GatewayDownstream } from "../src/gateway.js";
 import { ToolRegistry } from "../src/registry.js";
 import { ApprovalManager } from "../src/approval/manager.js";
 import { AuditStore } from "../src/audit/store.js";
-import { WardenConfigSchema } from "../src/config/schema.js";
+import { NodgateConfigSchema } from "../src/config/schema.js";
 
 const tool = (name: string): Tool => ({ name, inputSchema: { type: "object" } });
 
@@ -1732,7 +1732,7 @@ function stubDownstream(impl?: Partial<GatewayDownstream>): GatewayDownstream {
 }
 
 function makeConfig(over: object = {}) {
-  return WardenConfigSchema.parse({
+  return NodgateConfigSchema.parse({
     servers: {},
     defaults: { action: "approve" },
     policies: [
@@ -1761,7 +1761,7 @@ let configPath: string;
 function makeGateway(config = makeConfig(), downstream = stubDownstream()) {
   approvals = new ApprovalManager(config.approval_timeout_ms);
   audit = new AuditStore(":memory:");
-  configPath = path.join(mkdtempSync(path.join(tmpdir(), "warden-g-")), "warden.yaml");
+  configPath = path.join(mkdtempSync(path.join(tmpdir(), "nodgate-g-")), "nodgate.yaml");
   writeFileSync(configPath, "policies: []\n");
   return new Gateway({ config, configPath, downstream, registry: new ToolRegistry(), approvals, audit });
 }
@@ -1784,7 +1784,7 @@ describe("Gateway", () => {
     await gw.refreshTools();
     const res = await gw.callTool("danger", { target: "x" });
     expect(res.isError).toBe(true);
-    expect(JSON.stringify(res.content)).toContain("Blocked by warden:");
+    expect(JSON.stringify(res.content)).toContain("Blocked by nodgate:");
     expect(audit.query()[0]).toMatchObject({ decision: "deny", forwarded: false });
   });
 
@@ -1838,7 +1838,7 @@ describe("Gateway", () => {
     });
     const res = await gw.callTool("tainted", {});
     expect(res.isError).toBe(true);
-    expect(JSON.stringify(res.content)).toContain("Blocked by warden");
+    expect(JSON.stringify(res.content)).toContain("Blocked by nodgate");
     expect(audit.query()[0].flags).toContain("injection:override-phrase");
   });
 
@@ -1878,7 +1878,7 @@ import {
   type CallToolResult,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { WardenConfig } from "./config/schema.js";
+import type { NodgateConfig } from "./config/schema.js";
 import { expandHome } from "./config/load.js";
 import { evaluate, evaluateResultPhase, type Decision } from "./policy/engine.js";
 import { globMatch } from "./policy/matcher.js";
@@ -1897,7 +1897,7 @@ export interface GatewayDownstream {
 }
 
 export interface GatewayDeps {
-  config: WardenConfig;
+  config: NodgateConfig;
   configPath: string;
   downstream: GatewayDownstream;
   registry: ToolRegistry;
@@ -1925,7 +1925,7 @@ export class Gateway {
 
   constructor(private deps: GatewayDeps) {
     this.server = new Server(
-      { name: "warden", version: "0.1.0" },
+      { name: "nodgate", version: "0.1.0" },
       { capabilities: { tools: { listChanged: true } } },
     );
     this.server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -1970,7 +1970,7 @@ export class Gateway {
         flags: [], forwarded: false, approvalActor: null, approvalMs: null,
         startTs, resultBytes: null, error: msg,
       });
-      return errResult(`Blocked by warden: internal error (${msg})`);
+      return errResult(`Blocked by nodgate: internal error (${msg})`);
     }
   }
 
@@ -1986,7 +1986,7 @@ export class Gateway {
         flags: [], forwarded: false, approvalActor: null, approvalMs: null,
         startTs, resultBytes: null, error: null,
       });
-      return errResult(`Blocked by warden: unknown tool ${exposedName}`);
+      return errResult(`Blocked by nodgate: unknown tool ${exposedName}`);
     }
 
     const allowedRoots = this.deps.config.scanner.allowed_roots?.map(expandHome);
@@ -2022,7 +2022,7 @@ export class Gateway {
         ruleIndex: decision.ruleIndex, flags: argFlags, forwarded: false,
         approvalActor, approvalMs, startTs, resultBytes: null, error: null,
       });
-      return errResult(`Blocked by warden: ${decision.reason}`);
+      return errResult(`Blocked by nodgate: ${decision.reason}`);
     }
 
     let result: CallToolResult;
@@ -2060,7 +2060,7 @@ export class Gateway {
           ruleIndex: rdec.ruleIndex, flags: allFlags, forwarded: true,
           approvalActor, approvalMs, startTs, resultBytes: byteSize(result), error: null,
         });
-        return errResult(`Blocked by warden: ${blockedReason}`);
+        return errResult(`Blocked by nodgate: ${blockedReason}`);
       }
     }
 
@@ -2077,7 +2077,7 @@ export class Gateway {
     try {
       appendPolicyRule(this.deps.configPath, rule);
     } catch (e) {
-      console.error(`[warden] failed to persist always-rule: ${(e as Error).message}`);
+      console.error(`[nodgate] failed to persist always-rule: ${(e as Error).message}`);
     }
     this.deps.config.policies.push(rule);
   }
@@ -2104,7 +2104,7 @@ export class Gateway {
         durationMs: Date.now() - r.startTs, error: r.error,
       });
     } catch (e) {
-      console.error(`[warden] audit write failed: ${(e as Error).message}`);
+      console.error(`[nodgate] audit write failed: ${(e as Error).message}`);
     }
   }
 }
@@ -2172,7 +2172,7 @@ describe("dashboard", () => {
   it("serves html and health", async () => {
     const html = await fetch(api("/"));
     expect(html.status).toBe(200);
-    expect(await html.text()).toContain("<title>warden</title>");
+    expect(await html.text()).toContain("<title>nodgate</title>");
     const health = await (await fetch(api("/api/health"))).json();
     expect(health.ok).toBe(true);
   });
@@ -2275,7 +2275,7 @@ async function listenWithFallback(server: http.Server, preferred: number): Promi
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
       if (code !== "EADDRINUSE" || p >= preferred + 20) throw e;
-      console.error(`[warden] port ${p} busy, trying ${p + 1}`);
+      console.error(`[nodgate] port ${p} busy, trying ${p + 1}`);
     }
   }
 }
@@ -2355,7 +2355,7 @@ export const DASHBOARD_HTML = `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
-<title>warden</title>
+<title>nodgate</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 0; background: #0f1117; color: #e6e6e6; }
   header { padding: 12px 20px; background: #161a23; font-weight: 600; }
@@ -2376,7 +2376,7 @@ export const DASHBOARD_HTML = `<!doctype html>
 </style>
 </head>
 <body>
-<header>warden <span>gateway</span></header>
+<header>nodgate <span>gateway</span></header>
 <main>
   <h2>Pending approvals</h2>
   <div id="pending"><p id="empty">Nothing pending.</p></div>
@@ -2453,7 +2453,7 @@ import notifier from "node-notifier";
 export function notifyPending(p: { server: string; tool: string; phase: string }): void {
   try {
     notifier.notify({
-      title: "Warden: approval needed",
+      title: "Nodgate: approval needed",
       message: `${p.server} / ${p.tool}${p.phase === "result" ? " (flagged result)" : ""}`,
       wait: false,
     });
@@ -2466,7 +2466,7 @@ export function notifyPending(p: { server: string; tool: string; phase: string }
 - [ ] **Step 5: Run tests**
 
 Run: `npx vitest run tests/dashboard.test.ts` — Expected: PASS (5 tests).
-Manual check (2 min): `node -e` is not enough here — defer full visual check to Task 14's `warden start`; the HTML content assertion covers serving.
+Manual check (2 min): `node -e` is not enough here — defer full visual check to Task 14's `nodgate start`; the HTML content assertion covers serving.
 
 - [ ] **Step 6: Commit**
 
@@ -2487,9 +2487,9 @@ git commit -m "feat: localhost dashboard with SSE approvals, audit view, OS toas
 - Consumes: everything (this is the wiring layer). MCP SDK `StdioServerTransport`, `Transport` type from `@modelcontextprotocol/sdk/shared/transport.js`.
 - Produces:
   - `startGateway(configPath: string, frontendTransport?: Transport): Promise<RunningGateway>` where `RunningGateway = { dashboardPort: number; close(): Promise<void> }` — Task 16's e2e and manual runs rely on this default-stdio behavior.
-  - `watchPolicies(configPath: string, live: WardenConfig, onWarning: (msg: string) => void): () => void` — hot-reloads `policies`/`limits`/`defaults`/`scanner` by MUTATING the live config object; invalid file → keep last-good + warn.
-  - `stateFilePath(): string` → `~/.warden/state.json` (`{ pid, dashboardPort, startedTs }`).
-  - CLI commands: `warden start [--config warden.yaml]`, `warden status`, `warden export [--config warden.yaml]`.
+  - `watchPolicies(configPath: string, live: NodgateConfig, onWarning: (msg: string) => void): () => void` — hot-reloads `policies`/`limits`/`defaults`/`scanner` by MUTATING the live config object; invalid file → keep last-good + warn.
+  - `stateFilePath(): string` → `~/.nodgate/state.json` (`{ pid, dashboardPort, startedTs }`).
+  - CLI commands: `nodgate start [--config nodgate.yaml]`, `nodgate status`, `nodgate export [--config nodgate.yaml]`.
 
 - [ ] **Step 1: Write failing tests**
 
@@ -2508,7 +2508,7 @@ import { loadConfig } from "../src/config/load.js";
 const fixture = path.resolve("tests/fixtures/echo-server.mjs").replace(/\\/g, "/");
 
 function writeConfig(dir: string, dbPath: string): string {
-  const configPath = path.join(dir, "warden.yaml");
+  const configPath = path.join(dir, "nodgate.yaml");
   writeFileSync(configPath, `
 servers:
   echo:
@@ -2526,7 +2526,7 @@ audit: { db_path: ${JSON.stringify(dbPath)} }
 
 describe("startGateway integration", () => {
   it("serves the full stack: list, allow, deny, audit", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "warden-s-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "nodgate-s-"));
     const dbPath = path.join(dir, "audit.db").replace(/\\/g, "/");
     const configPath = writeConfig(dir, dbPath);
 
@@ -2542,7 +2542,7 @@ describe("startGateway integration", () => {
     expect(JSON.stringify(ok)).toContain("through the stack");
 
     const blocked = await client.callTool({ name: "danger", arguments: { target: "x" } });
-    expect(JSON.stringify(blocked)).toContain("Blocked by warden");
+    expect(JSON.stringify(blocked)).toContain("Blocked by nodgate");
 
     await client.close();
     await running.close();
@@ -2555,8 +2555,8 @@ describe("startGateway integration", () => {
 
 describe("watchPolicies", () => {
   it("reloads valid changes and keeps last-good on invalid", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "warden-w-"));
-    const configPath = path.join(dir, "warden.yaml");
+    const dir = mkdtempSync(path.join(tmpdir(), "nodgate-w-"));
+    const configPath = path.join(dir, "nodgate.yaml");
     writeFileSync(configPath, "policies: []\n");
     const live = loadConfig(configPath);
     const warnings: string[] = [];
@@ -2588,7 +2588,7 @@ import path from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { loadConfig } from "../config/load.js";
-import type { WardenConfig } from "../config/schema.js";
+import type { NodgateConfig } from "../config/schema.js";
 import { AuditStore } from "../audit/store.js";
 import { ApprovalManager } from "../approval/manager.js";
 import { DownstreamManager } from "../downstream/manager.js";
@@ -2603,12 +2603,12 @@ export interface RunningGateway {
 }
 
 export function stateFilePath(): string {
-  return path.join(homedir(), ".warden", "state.json");
+  return path.join(homedir(), ".nodgate", "state.json");
 }
 
 export function watchPolicies(
   configPath: string,
-  live: WardenConfig,
+  live: NodgateConfig,
   onWarning: (msg: string) => void,
 ): () => void {
   let timer: NodeJS.Timeout | null = null;
@@ -2621,10 +2621,10 @@ export function watchPolicies(
         live.limits = next.limits;
         live.defaults = next.defaults;
         live.scanner = next.scanner;
-        console.error("[warden] policies reloaded");
+        console.error("[nodgate] policies reloaded");
       } catch (e) {
         const msg = `config reload failed, keeping last-good policies: ${(e as Error).message}`;
-        console.error(`[warden] ${msg}`);
+        console.error(`[nodgate] ${msg}`);
         onWarning(msg);
       }
     }, 200);
@@ -2658,7 +2658,7 @@ export async function startGateway(
   await gateway.refreshTools();
 
   const dash: DashboardHandle = await startDashboard({ approvals, audit }, config.dashboard.port);
-  console.error(`[warden] dashboard: http://127.0.0.1:${dash.port}`);
+  console.error(`[nodgate] dashboard: http://127.0.0.1:${dash.port}`);
 
   const stopWatch = watchPolicies(configPath, config, (msg) =>
     dash.broadcast("warning", { message: msg }),
@@ -2666,7 +2666,7 @@ export async function startGateway(
 
   const transport = frontendTransport ?? new StdioServerTransport();
   await gateway.server.connect(transport);
-  console.error(`[warden] gateway ready (${Object.keys(config.servers).length} downstream servers)`);
+  console.error(`[nodgate] gateway ready (${Object.keys(config.servers).length} downstream servers)`);
 
   try {
     mkdirSync(path.dirname(stateFilePath()), { recursive: true });
@@ -2675,7 +2675,7 @@ export async function startGateway(
       JSON.stringify({ pid: process.pid, dashboardPort: dash.port, startedTs: Date.now() }),
     );
   } catch (e) {
-    console.error(`[warden] could not write state file: ${(e as Error).message}`);
+    console.error(`[nodgate] could not write state file: ${(e as Error).message}`);
   }
 
   return {
@@ -2707,12 +2707,12 @@ import { startGateway, stateFilePath } from "./start.js";
 import { runImport, type ClientKind } from "./import.js";
 
 const program = new Command();
-program.name("warden").description("Security gateway for MCP tool calls").version("0.1.0");
+program.name("nodgate").description("Security gateway for MCP tool calls").version("0.1.0");
 
 program
   .command("start")
   .description("Start the gateway (stdio MCP server + localhost dashboard)")
-  .option("--config <path>", "path to warden.yaml", "warden.yaml")
+  .option("--config <path>", "path to nodgate.yaml", "nodgate.yaml")
   .action(async (opts: { config: string }) => {
     try {
       const running = await startGateway(path.resolve(opts.config));
@@ -2723,7 +2723,7 @@ program
       process.on("SIGINT", shutdown);
       process.on("SIGTERM", shutdown);
     } catch (e) {
-      console.error(`[warden] ${(e as Error).message}`);
+      console.error(`[nodgate] ${(e as Error).message}`);
       process.exit(1);
     }
   });
@@ -2746,7 +2746,7 @@ program
 program
   .command("export")
   .description("Export the audit log as JSONL to stdout")
-  .option("--config <path>", "path to warden.yaml", "warden.yaml")
+  .option("--config <path>", "path to nodgate.yaml", "nodgate.yaml")
   .action((opts: { config: string }) => {
     const config = loadConfig(path.resolve(opts.config));
     const audit = new AuditStore(config.audit.db_path);
@@ -2758,22 +2758,22 @@ program
 
 program
   .command("import")
-  .description("Generate warden.yaml from a client's MCP config")
+  .description("Generate nodgate.yaml from a client's MCP config")
   .requiredOption("--client <kind>", "claude-desktop | claude-code | cursor")
   .option("--file <path>", "explicit client config path (overrides --client default)")
-  .option("--out <path>", "output warden.yaml path", "warden.yaml")
-  .option("--apply", "swap the client config to point at warden (timestamped backup)", false)
+  .option("--out <path>", "output nodgate.yaml path", "nodgate.yaml")
+  .option("--apply", "swap the client config to point at nodgate (timestamped backup)", false)
   .action((opts: { client: ClientKind; file?: string; out: string; apply: boolean }) => runImport(opts));
 
 await program.parseAsync(process.argv);
 ```
 
-`warden export` writes to stdout deliberately — export is not the MCP channel. Everything else logs to stderr.
+`nodgate export` writes to stdout deliberately — export is not the MCP channel. Everything else logs to stderr.
 NOTE: `runImport` does not exist until Task 15. To keep this task green, create a stub `src/cli/import.ts` now:
 ```ts
 export type ClientKind = "claude-desktop" | "claude-code" | "cursor";
 export function runImport(_opts: { client: ClientKind; file?: string; out: string; apply: boolean }): void {
-  console.error("[warden] import is not implemented yet");
+  console.error("[nodgate] import is not implemented yet");
   process.exitCode = 1;
 }
 ```
@@ -2782,13 +2782,13 @@ export function runImport(_opts: { client: ClientKind; file?: string; out: strin
 
 Run: `npx vitest run tests/start.test.ts` — Expected: PASS (2 tests).
 Run: `npm test` — Expected: all suites green.
-Manual (verify the dashboard visually, ~2 min): create a scratch `warden.yaml` with the echo fixture as in the test, then `npx tsx src/cli/index.ts start --config <scratch>/warden.yaml`, open the printed dashboard URL, confirm the page renders and the audit table populates after you Ctrl+C. Report result honestly.
+Manual (verify the dashboard visually, ~2 min): create a scratch `nodgate.yaml` with the echo fixture as in the test, then `npx tsx src/cli/index.ts start --config <scratch>/nodgate.yaml`, open the printed dashboard URL, confirm the page renders and the audit table populates after you Ctrl+C. Report result honestly.
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add src/cli tests/start.test.ts
-git commit -m "feat: warden CLI with start wiring, status, export, policy hot-reload"
+git commit -m "feat: nodgate CLI with start wiring, status, export, policy hot-reload"
 ```
 
 ---
@@ -2803,9 +2803,9 @@ git commit -m "feat: warden CLI with start wiring, status, export, policy hot-re
 - Produces:
   - `ClientKind = "claude-desktop" | "claude-code" | "cursor"`
   - `defaultClientConfigPath(client: ClientKind): string` — per-OS known locations.
-  - `buildWardenYaml(client: ClientConfig): string` — `mcpServers` → warden `servers:` + `defaults: { action: approve }` + empty `policies`/`limits`; skips an entry literally named `warden`.
-  - `swapToWarden(client: ClientConfig, wardenConfigPath: string): ClientConfig` — replaces ALL `mcpServers` with a single `warden` entry `{ command: "npx", args: ["-y", "warden", "start", "--config", <abs path>] }`; preserves all other top-level keys.
-  - `runImport(opts: { client: ClientKind; file?: string; out: string; apply: boolean }): void` — writes yaml; with `--apply` backs up the client file to `<file>.warden-backup-<ts>` then swaps.
+  - `buildNodgateYaml(client: ClientConfig): string` — `mcpServers` → nodgate `servers:` + `defaults: { action: approve }` + empty `policies`/`limits`; skips an entry literally named `nodgate`.
+  - `swapToNodgate(client: ClientConfig, nodgateConfigPath: string): ClientConfig` — replaces ALL `mcpServers` with a single `nodgate` entry `{ command: "npx", args: ["-y", "nodgate", "start", "--config", <abs path>] }`; preserves all other top-level keys.
+  - `runImport(opts: { client: ClientKind; file?: string; out: string; apply: boolean }): void` — writes yaml; with `--apply` backs up the client file to `<file>.nodgate-backup-<ts>` then swaps.
 
 - [ ] **Step 1: Write failing tests**
 
@@ -2815,7 +2815,7 @@ import { describe, it, expect } from "vitest";
 import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { buildWardenYaml, swapToWarden, runImport } from "../src/cli/import.js";
+import { buildNodgateYaml, swapToNodgate, runImport } from "../src/cli/import.js";
 import { loadConfig } from "../src/config/load.js";
 
 const clientCfg = {
@@ -2826,11 +2826,11 @@ const clientCfg = {
   },
 };
 
-describe("buildWardenYaml", () => {
+describe("buildNodgateYaml", () => {
   it("converts mcpServers and sets safe defaults", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "warden-i-"));
-    const out = path.join(dir, "warden.yaml");
-    writeFileSync(out, buildWardenYaml(clientCfg));
+    const dir = mkdtempSync(path.join(tmpdir(), "nodgate-i-"));
+    const out = path.join(dir, "nodgate.yaml");
+    writeFileSync(out, buildNodgateYaml(clientCfg));
     const cfg = loadConfig(out);
     expect(Object.keys(cfg.servers)).toEqual(["github", "fs"]);
     expect(cfg.servers.github.env.T).toBe("x");
@@ -2839,26 +2839,26 @@ describe("buildWardenYaml", () => {
   });
 });
 
-describe("swapToWarden", () => {
-  it("replaces mcpServers with single warden entry, keeps other keys", () => {
-    const swapped = swapToWarden(clientCfg, "/abs/warden.yaml");
-    expect(Object.keys(swapped.mcpServers!)).toEqual(["warden"]);
-    expect(swapped.mcpServers!.warden.args).toContain("/abs/warden.yaml");
+describe("swapToNodgate", () => {
+  it("replaces mcpServers with single nodgate entry, keeps other keys", () => {
+    const swapped = swapToNodgate(clientCfg, "/abs/nodgate.yaml");
+    expect(Object.keys(swapped.mcpServers!)).toEqual(["nodgate"]);
+    expect(swapped.mcpServers!.nodgate.args).toContain("/abs/nodgate.yaml");
     expect((swapped as Record<string, unknown>).theme).toBe("dark");
   });
 });
 
 describe("runImport --apply", () => {
   it("writes yaml, backs up, swaps client config", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "warden-i2-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "nodgate-i2-"));
     const clientPath = path.join(dir, "claude_desktop_config.json");
     writeFileSync(clientPath, JSON.stringify(clientCfg));
-    const out = path.join(dir, "warden.yaml");
+    const out = path.join(dir, "nodgate.yaml");
     runImport({ client: "claude-desktop", file: clientPath, out, apply: true });
     expect(loadConfig(out).servers.github).toBeDefined();
     const swapped = JSON.parse(readFileSync(clientPath, "utf8"));
-    expect(Object.keys(swapped.mcpServers)).toEqual(["warden"]);
-    expect(readdirSync(dir).some((f) => f.includes(".warden-backup-"))).toBe(true);
+    expect(Object.keys(swapped.mcpServers)).toEqual(["nodgate"]);
+    expect(readdirSync(dir).some((f) => f.includes(".nodgate-backup-"))).toBe(true);
   });
 });
 ```
@@ -2909,10 +2909,10 @@ export function defaultClientConfigPath(client: ClientKind): string {
   }
 }
 
-export function buildWardenYaml(client: ClientConfig): string {
+export function buildNodgateYaml(client: ClientConfig): string {
   const servers: Record<string, Required<McpServerEntry>> = {};
   for (const [name, s] of Object.entries(client.mcpServers ?? {})) {
-    if (name === "warden") continue;
+    if (name === "nodgate") continue;
     servers[name] = { command: s.command, args: s.args ?? [], env: s.env ?? {} };
   }
   return stringify({
@@ -2923,11 +2923,11 @@ export function buildWardenYaml(client: ClientConfig): string {
   });
 }
 
-export function swapToWarden(client: ClientConfig, wardenConfigPath: string): ClientConfig {
+export function swapToNodgate(client: ClientConfig, nodgateConfigPath: string): ClientConfig {
   return {
     ...client,
     mcpServers: {
-      warden: { command: "npx", args: ["-y", "warden", "start", "--config", wardenConfigPath] },
+      nodgate: { command: "npx", args: ["-y", "nodgate", "start", "--config", nodgateConfigPath] },
     },
   };
 }
@@ -2935,21 +2935,21 @@ export function swapToWarden(client: ClientConfig, wardenConfigPath: string): Cl
 export function runImport(opts: { client: ClientKind; file?: string; out: string; apply: boolean }): void {
   const clientPath = opts.file ?? defaultClientConfigPath(opts.client);
   if (!existsSync(clientPath)) {
-    console.error(`[warden] client config not found: ${clientPath}`);
+    console.error(`[nodgate] client config not found: ${clientPath}`);
     process.exitCode = 1;
     return;
   }
   const clientCfg = JSON.parse(readFileSync(clientPath, "utf8")) as ClientConfig;
-  writeFileSync(opts.out, buildWardenYaml(clientCfg));
+  writeFileSync(opts.out, buildNodgateYaml(clientCfg));
   const count = Object.keys(clientCfg.mcpServers ?? {}).length;
-  console.error(`[warden] wrote ${opts.out} (${count} servers)`);
+  console.error(`[nodgate] wrote ${opts.out} (${count} servers)`);
   if (opts.apply) {
-    const backup = `${clientPath}.warden-backup-${Date.now()}`;
+    const backup = `${clientPath}.nodgate-backup-${Date.now()}`;
     copyFileSync(clientPath, backup);
-    writeFileSync(clientPath, JSON.stringify(swapToWarden(clientCfg, path.resolve(opts.out)), null, 2));
-    console.error(`[warden] swapped ${clientPath} -> warden (backup: ${backup})`);
+    writeFileSync(clientPath, JSON.stringify(swapToNodgate(clientCfg, path.resolve(opts.out)), null, 2));
+    console.error(`[nodgate] swapped ${clientPath} -> nodgate (backup: ${backup})`);
   } else {
-    console.error("[warden] dry run — pass --apply to swap the client config (a timestamped backup is made)");
+    console.error("[nodgate] dry run — pass --apply to swap the client config (a timestamped backup is made)");
   }
 }
 ```
@@ -2962,7 +2962,7 @@ Run: `npx vitest run tests/import.test.ts` — Expected: PASS (3 tests). Then `n
 
 ```bash
 git add src/cli/import.ts tests/import.test.ts
-git commit -m "feat: warden import migrates client MCP configs with backup and swap"
+git commit -m "feat: nodgate import migrates client MCP configs with backup and swap"
 ```
 
 ---
@@ -2973,7 +2973,7 @@ git commit -m "feat: warden import migrates client MCP configs with backup and s
 - Create: `tests/e2e/smoke.test.ts`, `README.md`
 
 **Interfaces:**
-- Consumes: built CLI (`dist/cli/index.js`), echo fixture from Task 10, `warden export` from Task 14.
+- Consumes: built CLI (`dist/cli/index.js`), echo fixture from Task 10, `nodgate export` from Task 14.
 - Produces: release-readiness — a real-process proof and user-facing docs.
 
 - [ ] **Step 1: Write the e2e test**
@@ -2990,10 +2990,10 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 describe.skipIf(!process.env.E2E)("e2e smoke", () => {
   it("real gateway process: list, allow, deny, export", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "warden-e2e-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "nodgate-e2e-"));
     const fixture = path.resolve("tests/fixtures/echo-server.mjs").replace(/\\/g, "/");
     const dbPath = path.join(dir, "audit.db").replace(/\\/g, "/");
-    const configPath = path.join(dir, "warden.yaml");
+    const configPath = path.join(dir, "nodgate.yaml");
     writeFileSync(configPath, `
 servers:
   echo:
@@ -3023,7 +3023,7 @@ audit: { db_path: ${JSON.stringify(dbPath)} }
     expect(JSON.stringify(ok)).toContain("e2e says hi");
 
     const blocked = await client.callTool({ name: "danger", arguments: { target: "prod" } });
-    expect(JSON.stringify(blocked)).toContain("Blocked by warden");
+    expect(JSON.stringify(blocked)).toContain("Blocked by nodgate");
 
     await client.close();
 
@@ -3051,27 +3051,27 @@ Expected: PASS. (Without `E2E=1` the suite is skipped — `npm test` stays fast.
 
 `README.md` — full content:
 ````markdown
-# warden
+# nodgate
 
 **Security gateway for MCP.** One process between your agent (Claude Code, Claude Desktop, Cursor, ...) and every MCP server it uses. Each tool call passes a policy check, optional human approval, heuristic scanning, and lands in an audit log.
 
-Agents now hold real credentials — repos, email, filesystems. A malicious MCP server or a prompt-injected tool result runs with *your* authority. warden enforces least privilege at the only chokepoint that sees everything: the tool-call boundary.
+Agents now hold real credentials — repos, email, filesystems. A malicious MCP server or a prompt-injected tool result runs with *your* authority. nodgate enforces least privilege at the only chokepoint that sees everything: the tool-call boundary.
 
 ## Quickstart (60 seconds)
 
 ```bash
-# 1. Generate warden.yaml from your existing client config (dry run first)
-npx warden import --client claude-desktop
+# 1. Generate nodgate.yaml from your existing client config (dry run first)
+npx nodgate import --client claude-desktop
 # 2. Apply the swap (timestamped backup is made automatically)
-npx warden import --client claude-desktop --apply
-# 3. Restart your client. Done — every tool call now flows through warden.
+npx nodgate import --client claude-desktop --apply
+# 3. Restart your client. Done — every tool call now flows through nodgate.
 ```
 
-Your client config now has a single MCP server (warden); your original servers live in `warden.yaml`. Open the dashboard (URL printed on startup, default `http://127.0.0.1:9977`) to watch calls and answer approval prompts.
+Your client config now has a single MCP server (nodgate); your original servers live in `nodgate.yaml`. Open the dashboard (URL printed on startup, default `http://127.0.0.1:9977`) to watch calls and answer approval prompts.
 
 ## Policies
 
-`warden.yaml`, first match wins, unknown tools ask you first:
+`nodgate.yaml`, first match wins, unknown tools ask you first:
 
 ```yaml
 defaults:
@@ -3105,10 +3105,10 @@ Actions: `allow`, `deny`, `approve` (pause for a click in the dashboard; timeout
 
 | Command | What it does |
 |---|---|
-| `warden start [--config warden.yaml]` | Run the gateway (stdio MCP server + dashboard) |
-| `warden import --client <kind> [--apply]` | Migrate `claude-desktop` / `claude-code` / `cursor` config |
-| `warden status` | Is a gateway running, where is the dashboard |
-| `warden export` | Audit log as JSONL on stdout |
+| `nodgate start [--config nodgate.yaml]` | Run the gateway (stdio MCP server + dashboard) |
+| `nodgate import --client <kind> [--apply]` | Migrate `claude-desktop` / `claude-code` / `cursor` config |
+| `nodgate status` | Is a gateway running, where is the dashboard |
+| `nodgate export` | Audit log as JSONL on stdout |
 
 ## Development
 
@@ -3143,6 +3143,6 @@ git commit -m "feat: e2e smoke test and README with quickstart and threat model"
 ## Plan Self-Review Notes (kept for executors)
 
 - Spec coverage: §2 architecture/components → Tasks 10–14; §3 policy → Tasks 2–4, 9; §4 approval → Tasks 8, 13; §5 scanner → Tasks 5–6; §6 audit → Tasks 7, 14 (export), 13 (view); §7 error handling → Tasks 10 (restart/degraded), 12 (fail-closed), 13 (port fallback), 14 (hot-reload last-good); §8 testing → per-task TDD + Task 16 e2e; §9 distribution → Tasks 1 (bin/npx), 15 (import), 16 (README). Resources/prompts proxying (spec §2 "audited, not policy-gated") is NOT implemented in v1.0 of this plan — tools-only frontend is the deliverable; note it in the README if it stays out.
-- Deny copy `Blocked by warden: ...` and timeout reason `user did not approve` are load-bearing (tests assert them).
+- Deny copy `Blocked by nodgate: ...` and timeout reason `user did not approve` are load-bearing (tests assert them).
 - SDK version drift is the main execution risk: where the plan touches SDK surfaces (`McpServer.tool`, `client.onclose`, `InMemoryTransport.createLinkedPair`, `sendToolListChanged`), check the installed `.d.ts` before fighting a test failure.
 

@@ -21,7 +21,7 @@ export function parseRules(input: unknown): EditableRules {
 }
 
 export function rulesFromText(text: string): EditableRules {
-  const cfg = parseConfigText(text, "warden.yaml");
+  const cfg = parseConfigText(text, "nodgate.yaml");
   return {
     defaults: { action: cfg.defaults.action },
     policies: cfg.policies,
@@ -33,7 +33,7 @@ export function rulesFromText(text: string): EditableRules {
 export function applyRulesToText(currentText: string, input: unknown): string {
   const rules = parseRules(input);
   const doc = parseDocument(currentText);
-  if (doc.errors.length) throw new ConfigError(`YAML error in warden.yaml: ${doc.errors[0].message}`);
+  if (doc.errors.length) throw new ConfigError(`YAML error in nodgate.yaml: ${doc.errors[0].message}`);
   if (isMap(doc.get("defaults", true))) doc.setIn(["defaults", "action"], rules.defaults.action);
   else doc.set("defaults", { action: rules.defaults.action });
   doc.set("policies", flowMatches(doc, rules.policies));
@@ -50,7 +50,7 @@ export function applyRulesToText(currentText: string, input: unknown): string {
   const padded = (bare.match(/[[{] \S/g) ?? []).length;
   const tight = (bare.match(/[[{][^\s\]}[{]/g) ?? []).length;
   const out = doc.toString({ flowCollectionPadding: padded >= tight, lineWidth: 0 });
-  parseConfigText(out, "warden.yaml");
+  parseConfigText(out, "nodgate.yaml");
   return out;
 }
 

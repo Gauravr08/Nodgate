@@ -61,7 +61,7 @@ describe("dashboard", () => {
   it("serves html and health", async () => {
     const html = await fetch(api("/"));
     expect(html.status).toBe(200);
-    expect(await html.text()).toContain("<title>warden</title>");
+    expect(await html.text()).toContain("<title>nodgate</title>");
     const health = await (await fetch(api("/api/health"))).json();
     expect(health.ok).toBe(true);
   });
@@ -191,8 +191,8 @@ audit: { db_path: ":memory:" }
   const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
   beforeEach(async () => {
-    dir = mkdtempSync(path.join(tmpdir(), "warden-pol-"));
-    cfgPath = path.join(dir, "warden.yaml");
+    dir = mkdtempSync(path.join(tmpdir(), "nodgate-pol-"));
+    cfgPath = path.join(dir, "nodgate.yaml");
     writeFileSync(cfgPath, BASE);
     pAudit = new AuditStore(":memory:");
     pdash = await startDashboard({ approvals: new ApprovalManager(5000), audit: pAudit, configPath: cfgPath }, 0);
@@ -265,7 +265,7 @@ audit: { db_path: ":memory:" }
     expect(res.status).toBe(200);
     expect(res.json).toEqual({ ok: true, hash: sha(next), yaml: next });
     expect(readFileSync(cfgPath, "utf8")).toBe(next);
-    expect(readdirSync(dir)).toEqual(["warden.yaml"]); // no stray .tmp
+    expect(readdirSync(dir)).toEqual(["nodgate.yaml"]); // no stray .tmp
   });
 
   it("apply with a stale hash is 409 and leaves the file untouched", async () => {

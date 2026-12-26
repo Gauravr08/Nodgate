@@ -66,13 +66,13 @@ No changes to engine.ts / gateway.ts call sites are needed (defaults apply).
 
 ## Part B — dashboard "Policy" tab (edit → preview → apply)
 
-Goal: the user edits `warden.yaml` in the dashboard, clicks **Preview** to see exactly
+Goal: the user edits `nodgate.yaml` in the dashboard, clicks **Preview** to see exactly
 which past calls would change (the existing `simulate()`), then **Apply** to save the
 file. The existing watcher (`watchPolicies` in src/cli/start.ts) hot-reloads it; no
 restart. No terminal needed.
 
 ### Config parsing
-In src/config/load.ts extract `parseConfigText(raw: string, label: string): WardenConfig`
+In src/config/load.ts extract `parseConfigText(raw: string, label: string): NodgateConfig`
 (the YAML parse + schema validation + env/home expansion currently inside `loadConfig`);
 `loadConfig` reads the file then calls it. Error messages unchanged.
 
@@ -84,13 +84,13 @@ In src/config/load.ts extract `parseConfigText(raw: string, label: string): Ward
 - `POST /api/policy/preview` body `{ yaml }` → parse with `parseConfigText`; on error
   `400 { ok: false, error }`; else `200 { ok: true, result: simulate(cfg, audit.query({ limit: 5000 })) }`.
 - `POST /api/policy/apply` body `{ yaml, hash }`:
-  - `409 { ok:false, error:"warden.yaml changed since you loaded it — reload and re-apply" }`
+  - `409 { ok:false, error:"nodgate.yaml changed since you loaded it — reload and re-apply" }`
     if `hash` ≠ sha256 of the current file (e.g. "Always allow" appended a rule meanwhile).
   - `400` if it doesn't parse/validate.
   - `400 { ok:false, error:"Only policies, limits, defaults and scanner can be changed here — edit servers/audit/dashboard in the file directly." }`
     if the parsed `servers`, `audit`, `dashboard`, or `approval_timeout_ms` differ
     (deep-equal on the parsed objects) from the current file's parsed config. Reason: a
-    page must never be able to change which commands warden spawns.
+    page must never be able to change which commands nodgate spawns.
   - else write atomically (write `<path>.tmp` then rename over) → `200 { ok:true, hash: <new hash> }`.
 - **CSRF guard for ALL POST routes (including the existing `/api/pending/:id`):**
   reject with 403 unless `content-type` starts with `application/json`; and if an
@@ -109,7 +109,7 @@ In src/config/load.ts extract `parseConfigText(raw: string, label: string): Ward
   - results area: one summary line (`N unchanged · N now ALLOWED · N now DENIED · N now need APPROVAL`,
     plus skipped / approximate when > 0), then a table of changes: from → to, server/tool, reason,
     rule #; if no changes, "No past calls would change. Safe to apply.";
-  - errors (400/409) shown inline in red; success shows "Applied — warden is using these rules now."
+  - errors (400/409) shown inline in red; success shows "Applied — nodgate is using these rules now."
   - Every value from the server goes through the existing `esc()` before innerHTML.
 - Show a dismissible warning banner on the existing SSE `warning` event (today the UI ignores it,
   so a broken manual edit is silent).

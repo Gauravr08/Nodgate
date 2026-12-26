@@ -41,7 +41,7 @@ export function defaultClientConfigPath(client: ClientKind): string {
 }
 
 /**
- * Which of the client's servers warden can front. A local command and a Streamable
+ * Which of the client's servers nodgate can front. A local command and a Streamable
  * HTTP url are supported; anything else (the legacy SSE transport, an entry with
  * neither) stays in the client config untouched rather than being silently dropped.
  */
@@ -52,7 +52,7 @@ export function partitionServers(client: ClientConfig): {
   const migrated: Record<string, object> = {};
   const unsupported: Record<string, McpServerEntry> = {};
   for (const [name, s] of Object.entries(client.mcpServers ?? {})) {
-    if (name === "warden") continue;
+    if (name === "nodgate") continue;
     if (typeof s.command === "string") {
       migrated[name] = { command: s.command, args: s.args ?? [], env: s.env ?? {} };
     } else if (typeof s.url === "string" && s.type !== "sse") {
@@ -64,7 +64,7 @@ export function partitionServers(client: ClientConfig): {
   return { migrated, unsupported };
 }
 
-export function buildWardenYaml(client: ClientConfig): string {
+export function buildNodgateYaml(client: ClientConfig): string {
   return stringify({
     servers: partitionServers(client).migrated,
     defaults: { action: "approve" },
@@ -74,25 +74,25 @@ export function buildWardenYaml(client: ClientConfig): string {
 }
 
 /**
- * How a client should launch warden: this very installation, by absolute path.
- * Not `npx warden` — that would download whatever package holds that name on npm.
+ * How a client should launch nodgate: this very installation, by absolute path.
+ * Not `npx nodgate` — that would download whatever package holds that name on npm.
  */
-export function selfLaunch(wardenConfigPath: string): McpServerEntry {
+export function selfLaunch(nodgateConfigPath: string): McpServerEntry {
   const cli = fileURLToPath(new URL("./index.js", import.meta.url));
   if (!existsSync(cli)) {
-    throw new Error(`cannot find the built CLI at ${cli} — run \`npm run build\` and import from the built warden`);
+    throw new Error(`cannot find the built CLI at ${cli} — run \`npm run build\` and import from the built nodgate`);
   }
-  return { command: process.execPath, args: [cli, "start", "--config", wardenConfigPath] };
+  return { command: process.execPath, args: [cli, "start", "--config", nodgateConfigPath] };
 }
 
-export function swapToWarden(
+export function swapToNodgate(
   client: ClientConfig,
-  wardenConfigPath: string,
-  launch: McpServerEntry = selfLaunch(wardenConfigPath),
+  nodgateConfigPath: string,
+  launch: McpServerEntry = selfLaunch(nodgateConfigPath),
 ): ClientConfig {
   return {
     ...client,
-    mcpServers: { warden: launch, ...partitionServers(client).unsupported },
+    mcpServers: { nodgate: launch, ...partitionServers(client).unsupported },
   };
 }
 
@@ -101,12 +101,12 @@ export function runImport(opts: {
   file?: string;
   out: string;
   apply: boolean;
-  /** Overrides how the client launches warden (default: this installation). */
+  /** Overrides how the client launches nodgate (default: this installation). */
   launch?: McpServerEntry;
 }): void {
   const clientPath = opts.file ?? defaultClientConfigPath(opts.client);
   if (!existsSync(clientPath)) {
-    console.error(`[warden] client config not found: ${clientPath}`);
+    console.error(`[nodgate] client config not found: ${clientPath}`);
     process.exitCode = 1;
     return;
   }
@@ -114,36 +114,36 @@ export function runImport(opts: {
   try {
     clientCfg = JSON.parse(readFileSync(clientPath, "utf8")) as ClientConfig;
   } catch (e) {
-    console.error(`[warden] ${clientPath} is not valid JSON: ${(e as Error).message}`);
+    console.error(`[nodgate] ${clientPath} is not valid JSON: ${(e as Error).message}`);
     process.exitCode = 1;
     return;
   }
   const { migrated, unsupported } = partitionServers(clientCfg);
-  writeFileSync(opts.out, buildWardenYaml(clientCfg));
-  console.error(`[warden] wrote ${opts.out} (${Object.keys(migrated).length} servers)`);
+  writeFileSync(opts.out, buildNodgateYaml(clientCfg));
+  console.error(`[nodgate] wrote ${opts.out} (${Object.keys(migrated).length} servers)`);
   for (const [name, s] of Object.entries(migrated)) {
     if ("url" in s && !("headers" in s)) {
-      console.error(`[warden] note: ${name} is a remote server with no auth headers — if it needs an OAuth login it will not connect through warden`);
+      console.error(`[nodgate] note: ${name} is a remote server with no auth headers — if it needs an OAuth login it will not connect through nodgate`);
     }
   }
   for (const name of Object.keys(unsupported)) {
-    console.error(`[warden] warning: ${name} uses a transport warden cannot front; it stays in the client config and BYPASSES warden`);
+    console.error(`[nodgate] warning: ${name} uses a transport nodgate cannot front; it stays in the client config and BYPASSES nodgate`);
   }
   if (opts.apply) {
-    const wardenConfigPath = path.resolve(opts.out);
+    const nodgateConfigPath = path.resolve(opts.out);
     let launch: McpServerEntry;
     try {
-      launch = opts.launch ?? selfLaunch(wardenConfigPath);
+      launch = opts.launch ?? selfLaunch(nodgateConfigPath);
     } catch (e) {
-      console.error(`[warden] ${(e as Error).message}`);
+      console.error(`[nodgate] ${(e as Error).message}`);
       process.exitCode = 1;
       return;
     }
-    const backup = `${clientPath}.warden-backup-${Date.now()}`;
+    const backup = `${clientPath}.nodgate-backup-${Date.now()}`;
     copyFileSync(clientPath, backup);
-    writeFileSync(clientPath, JSON.stringify(swapToWarden(clientCfg, wardenConfigPath, launch), null, 2));
-    console.error(`[warden] swapped ${clientPath} -> warden (backup: ${backup})`);
+    writeFileSync(clientPath, JSON.stringify(swapToNodgate(clientCfg, nodgateConfigPath, launch), null, 2));
+    console.error(`[nodgate] swapped ${clientPath} -> nodgate (backup: ${backup})`);
   } else {
-    console.error("[warden] dry run — pass --apply to swap the client config (a timestamped backup is made)");
+    console.error("[nodgate] dry run — pass --apply to swap the client config (a timestamped backup is made)");
   }
 }

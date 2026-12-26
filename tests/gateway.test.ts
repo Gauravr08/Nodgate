@@ -9,7 +9,7 @@ import { Gateway, type GatewayDownstream } from "../src/gateway.js";
 import { ToolRegistry } from "../src/registry.js";
 import { ApprovalManager } from "../src/approval/manager.js";
 import { AuditStore } from "../src/audit/store.js";
-import { WardenConfigSchema } from "../src/config/schema.js";
+import { NodgateConfigSchema } from "../src/config/schema.js";
 import { simulate } from "../src/simulate.js";
 
 const tool = (name: string): Tool => ({ name, inputSchema: { type: "object" } });
@@ -29,7 +29,7 @@ function stubDownstream(impl?: Partial<GatewayDownstream>): GatewayDownstream {
 }
 
 function makeConfig(over: object = {}) {
-  return WardenConfigSchema.parse({
+  return NodgateConfigSchema.parse({
     servers: {},
     defaults: { action: "approve" },
     policies: [
@@ -58,7 +58,7 @@ let configPath: string;
 function makeGateway(config = makeConfig(), downstream = stubDownstream()) {
   approvals = new ApprovalManager(config.approval_timeout_ms);
   audit = new AuditStore(":memory:");
-  configPath = path.join(mkdtempSync(path.join(tmpdir(), "warden-g-")), "warden.yaml");
+  configPath = path.join(mkdtempSync(path.join(tmpdir(), "nodgate-g-")), "nodgate.yaml");
   writeFileSync(configPath, "policies: []\n");
   return new Gateway({ config, configPath, downstream, registry: new ToolRegistry(), approvals, audit });
 }
@@ -81,7 +81,7 @@ describe("Gateway", () => {
     await gw.refreshTools();
     const res = await gw.callTool("danger", { target: "x" });
     expect(res.isError).toBe(true);
-    expect(JSON.stringify(res.content)).toContain("Blocked by warden:");
+    expect(JSON.stringify(res.content)).toContain("Blocked by nodgate:");
     expect(audit.query()[0]).toMatchObject({ decision: "deny", forwarded: false });
     expect(audit.query()[0].reason).toMatch(/matched policy #\d+/); // explainability: why persisted
   });
@@ -143,7 +143,7 @@ describe("Gateway", () => {
     });
     const res = await gw.callTool("tainted", {});
     expect(res.isError).toBe(true);
-    expect(JSON.stringify(res.content)).toContain("Blocked by warden");
+    expect(JSON.stringify(res.content)).toContain("Blocked by nodgate");
     expect(audit.query()[0].flags).toContain("injection:override-phrase");
   });
 
@@ -195,7 +195,7 @@ describe("Gateway", () => {
     await gw.refreshTools();
     const res = await gw.callTool("echo", { key: "AKIAIOSFODNN7EXAMPLE" });
     expect(res.isError).toBe(true);
-    expect(JSON.stringify(res.content)).toContain("Blocked by warden");
+    expect(JSON.stringify(res.content)).toContain("Blocked by nodgate");
     expect(audit.query()[0]).toMatchObject({ decision: "deny", forwarded: false });
     expect(audit.query()[0].flags).toContain("secret:aws-access-key");
   });

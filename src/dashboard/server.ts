@@ -4,7 +4,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { isDeepStrictEqual } from "node:util";
 import { parseConfigText } from "../config/load.js";
-import type { WardenConfig } from "../config/schema.js";
+import type { NodgateConfig } from "../config/schema.js";
 import { simulate } from "../simulate.js";
 import { applyRulesToText, rulesFromText } from "../policy/rules-doc.js";
 import type { ToolRegistry } from "../registry.js";
@@ -83,7 +83,7 @@ function resolveYaml(configPath: string, b: Record<string, unknown>): string {
 function policyPreview(deps: DashboardDeps, configPath: string, b: Record<string, unknown>): { status: number; body: unknown } {
   try {
     const yaml = resolveYaml(configPath, b);
-    const cfg = parseConfigText(yaml, "warden.yaml");
+    const cfg = parseConfigText(yaml, "nodgate.yaml");
     return { status: 200, body: { ok: true, yaml, result: simulate(cfg, deps.audit.query({ limit: 5000 })) } };
   } catch (e) {
     return { status: 400, body: { ok: false, error: (e as Error).message } };
@@ -110,15 +110,15 @@ function policyApply(configPath: string, b: Record<string, unknown>): { status: 
   }
   const current = readFileSync(configPath, "utf8");
   if (hash !== sha256(current)) {
-    return { status: 409, body: { ok: false, error: "warden.yaml changed since you loaded it — reload and re-apply" } };
+    return { status: 409, body: { ok: false, error: "nodgate.yaml changed since you loaded it — reload and re-apply" } };
   }
   let yaml: string;
-  let next: WardenConfig;
-  let cur: WardenConfig;
+  let next: NodgateConfig;
+  let cur: NodgateConfig;
   try {
     yaml = resolveYaml(configPath, b);
-    next = parseConfigText(yaml, "warden.yaml");
-    cur = parseConfigText(current, "warden.yaml");
+    next = parseConfigText(yaml, "nodgate.yaml");
+    cur = parseConfigText(current, "nodgate.yaml");
   } catch (e) {
     return { status: 400, body: { ok: false, error: (e as Error).message } };
   }
@@ -164,7 +164,7 @@ async function listenWithFallback(server: http.Server, preferred: number): Promi
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
       if (code !== "EADDRINUSE" || p >= preferred + 20) throw e;
-      console.error(`[warden] port ${p} busy, trying ${p + 1}`);
+      console.error(`[nodgate] port ${p} busy, trying ${p + 1}`);
     }
   }
 }
