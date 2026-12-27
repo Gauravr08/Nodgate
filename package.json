@@ -35,6 +35,7 @@
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "cross-env E2E=1 vitest run tests/e2e",
+    "bench": "tsx bench/run.ts",
     "dev": "tsx src/cli/index.ts",
     "prepack": "npm run build"
   },
