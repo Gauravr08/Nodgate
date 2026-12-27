@@ -20,7 +20,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     --border-strong: #34343b;
     --text: #f4f4f5;
     --text-2: #a1a1aa;
-    --text-3: #71717a;
+    --text-3: #8a8a94;
     --accent: #fafafa;
     --on-accent: #09090b;
     --accent-subtle: rgba(250,250,250,.08);
@@ -60,7 +60,7 @@ export const DASHBOARD_HTML = `<!doctype html>
       --border-strong: #cfcfd5;
       --text: #111113;
       --text-2: #52525b;
-      --text-3: #71717a;
+      --text-3: #66666f;
       --accent: #18181b;
       --on-accent: #fafafa;
       --accent-subtle: rgba(24,24,27,.06);
@@ -93,7 +93,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     --border-strong: #cfcfd5;
     --text: #111113;
     --text-2: #52525b;
-    --text-3: #71717a;
+    --text-3: #66666f;
     --accent: #18181b;
     --on-accent: #fafafa;
     --accent-subtle: rgba(24,24,27,.06);
@@ -873,9 +873,14 @@ export const DASHBOARD_HTML = `<!doctype html>
     display: flex;
     flex-direction: column;
     transform: translateX(100%);
+    visibility: hidden; /* closed: no shadow at the page edge, and Tab skips its buttons */
+    transition: transform 200ms cubic-bezier(.2,.7,.2,1), visibility 0s 200ms;
+  }
+  .drawer.open {
+    transform: translateX(0);
+    visibility: visible;
     transition: transform 200ms cubic-bezier(.2,.7,.2,1);
   }
-  .drawer.open { transform: translateX(0); }
   .drawer-head {
     display: flex;
     align-items: flex-start;
@@ -955,7 +960,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     flex: none;
   }
 
-  /* ---- policy view: precedence ladder + sticky sim rail ---- */
+  /* ---- policy view: rules in order + sticky sim rail ---- */
   .policy-intro {
     display: flex;
     align-items: center;
@@ -1069,7 +1074,7 @@ export const DASHBOARD_HTML = `<!doctype html>
   .sgroup .help { margin: 0; font-size: 12px; color: var(--text-3); }
   .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
-  /* precedence ladder */
+  /* rules in order */
   .ladder {
     display: flex;
     flex-direction: column;
@@ -1573,7 +1578,7 @@ export const DASHBOARD_HTML = `<!doctype html>
       </div>
     </main>
 
-    <!-- VIEW 3: POLICY (Precedence ladder + YAML + Simulation rail) -->
+    <!-- VIEW 3: POLICY (Rules in order + YAML + Simulation rail) -->
     <main class="view" id="policy" role="tabpanel" aria-labelledby="tab-policy" hidden>
       <div class="view-inner" style="gap:16px">
         <div class="policy-intro">
@@ -1816,7 +1821,7 @@ const TAB_META = {
   live: { title: "Live", sub: "Approvals, alerts and recent tool calls" },
   activity: { title: "Activity", sub: "Audit trail across all clients and servers" },
   policy: { title: "Policy", sub: "First match wins" },
-  servers: { title: "Servers", sub: "Connected MCP inventory" },
+  servers: { title: "Servers", sub: "Servers and tools nodgate has seen" },
 };
 
 function showTab(name) {
@@ -1877,10 +1882,10 @@ function sparklineSvg(rows) {
     rects += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="1.5" fill="' + fill + '" fill-opacity="' + op + '"><title>' + n + " calls</title></rect>";
   });
   const peak = Math.max.apply(null, buckets);
-  const label = span <= 3600000 ? "last 1h" : Math.round(span / 3600000) + "h span";
+  const label = span <= 3600000 ? "last hour" : "last " + Math.round(span / 3600000) + "h";
   return {
     svg: '<svg class="spark-svg" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" aria-hidden="true">' + rects + "</svg>",
-    meta: "peak " + peak + "/bucket &middot; " + label,
+    meta: "busiest: " + peak + (peak === 1 ? " call" : " calls") + " &middot; " + label,
   };
 }
 
@@ -2355,7 +2360,7 @@ function renderServers() {
 
   const list = Object.values(stats).sort((a, b) => (b.alerts.length - a.alerts.length) || (b.calls - a.calls) || a.name.localeCompare(b.name));
   const totalTools = list.reduce((n, s) => n + s.tools.size, 0);
-  $("servers-summary").textContent = list.length + (list.length === 1 ? " server" : " servers") + " · " + totalTools + (totalTools === 1 ? " tool" : " tools") + " observed across catalog and audit history.";
+  $("servers-summary").textContent = list.length + (list.length === 1 ? " server" : " servers") + " · " + totalTools + (totalTools === 1 ? " tool" : " tools") + " from the current tool list and the log.";
 
   if (list.length === 0) {
     $("servers-grid").innerHTML = '<div class="card" style="grid-column:1/-1">' +
@@ -2368,7 +2373,7 @@ function renderServers() {
     const alertTools = new Set(s.alerts.map((a) => a.tool));
     const badge = s.alerts.length
       ? '<span class="pill bad">' + s.alerts.length + (s.alerts.length === 1 ? " alert" : " alerts") + "</span>"
-      : '<span class="pill ok">clean</span>';
+      : '<span class="pill ok">no alerts</span>';
     return '<article class="card srv-card">' +
       '<div class="srv-head"><span class="srv-name">' + esc(s.name) + "</span>" + badge + "</div>" +
       '<div class="srv-meta"><span>' + tools.length + (tools.length === 1 ? " tool" : " tools") + "</span>" +
@@ -2582,7 +2587,7 @@ function resultsPlaceholder() {
     "Replays your recorded calls against these rules and shows which decisions would change.", true);
 }
 
-// ---- simple editor: precedence ladder ----
+// ---- simple editor: rules in order ----
 const ACTIONS = [["allow", "Allow", "ok"], ["approve", "Ask me", "warn"], ["deny", "Block", "bad"]];
 const DEFAULT_HELP = {
   allow: "Calls that no rule covers go through.",
@@ -2733,7 +2738,7 @@ function defaultsHtml() {
 function rulesHtml() {
   const n = rules.policies.length;
   return '<section class="sgroup">' +
-    '<div class="sgroup-head"><h3>Precedence ladder <span class="count">(' + n + ")</span></h3>" +
+    '<div class="sgroup-head"><h3>Your rules, in order <span class="count">(' + n + ")</span></h3>" +
     '<div class="toolbar"><button type="button" class="btn sm" data-op="addrule" id="addrule">+ Add rule</button>' +
     '<details class="menu"><summary class="btn sm">Add from template</summary><div class="menu-list">' +
     TEMPLATES.map((t) => '<button type="button" class="btn ghost" data-op="tmpl" data-v="' + t[0] + '">' + t[1] + "</button>").join("") +
