@@ -1781,10 +1781,18 @@ function copyText(text, btn) {
   }
 }
 
+// Rewrites a list only when it changed, so a refresh does not reset scrolling or focus.
+const drawn = {};
+function draw(id, html) {
+  if (drawn[id] === html) return;
+  drawn[id] = html;
+  $(id).innerHTML = html;
+}
+
 // ---- state ----
 let currentTab = "live";
 let pendingList = [];
-let selectedPendingIdx = 0;
+let selectedPendingId = null;
 let alertsList = [];
 let suggestionsList = [];
 let auditRows = [];
@@ -1940,15 +1948,15 @@ async function act(id, action) {
   refresh();
 }
 
-function pendingCard(p, idx) {
+function pendingCard(p) {
   const phase = p.phase === "result" ? "flagged result" : "call";
-  const selected = idx === selectedPendingIdx ? " is-selected" : "";
+  const selected = p.id === selectedPendingId ? " is-selected" : "";
   const elapsed = Math.min(100, Math.round((Math.max(0, Date.now() - p.createdTs) / 120000) * 100));
   const flags = p.flags.length
     ? '<div title="' + esc(p.flags.join(", ")) + '">' + chips(p.flags) + "</div>"
     : "";
   const pretty = esc(JSON.stringify(p.args, null, 2));
-  return '<article class="card pcard pending-card' + selected + '" data-id="' + esc(p.id) + '" data-idx="' + idx + '">' +
+  return '<article class="card pcard pending-card' + selected + '" data-id="' + esc(p.id) + '">' +
     '<div class="wait-track"><div class="wait-fill" data-created-bar="' + esc(p.createdTs) + '" style="width:' + elapsed + '%"></div></div>' +
     '<div class="pcard-head">' +
       '<span class="pcard-title">' + esc(p.server) + '<span class="slash">/</span>' + esc(p.tool) + "</span>" +
@@ -1957,7 +1965,7 @@ function pendingCard(p, idx) {
     "</div>" +
     flags +
     (p.why ? '<p class="pcard-why">' + esc(p.why) + "</p>" : "") +
-    '<div class="code-wrap"><pre class="code">' + pretty + '</pre><button type="button" class="copy-btn" data-copy-pending="' + idx + '">Copy</button></div>' +
+    '<div class="code-wrap"><pre class="code">' + pretty + '</pre><button type="button" class="copy-btn" data-copy-pending="1">Copy</button></div>' +
     '<div class="actions">' +
       '<button type="button" class="btn success" data-act="approve">Approve</button>' +
       '<button type="button" class="btn danger-outline" data-act="deny">Deny</button>' +
@@ -1967,12 +1975,26 @@ function pendingCard(p, idx) {
     "</div></article>";
 }
 
+function pendingCards() { return Array.from($("pending").querySelectorAll(".pending-card")); }
+function cardOf(id) { return pendingCards().find((c) => c.getAttribute("data-id") === id) || null; }
+
 function renderPending(pending) {
   pendingList = pending;
-  if (selectedPendingIdx >= pending.length) selectedPendingIdx = Math.max(0, pending.length - 1);
-  $("pending").innerHTML = pending.length
-    ? pending.map(pendingCard).join("")
-    : '<div class="card">' + emptyState("check", "Queue is clear", "Calls that require your approval appear here live.", true) + "</div>";
+  // The selection belongs to a call, not to a place in the list. When that call is answered
+  // elsewhere the selection goes too, so a shortcut can never land on the call that moved up.
+  if (!pending.some((p) => p.id === selectedPendingId)) selectedPendingId = null;
+  const box = $("pending");
+  if (!pending.length) {
+    box.innerHTML = '<div class="card">' + emptyState("check", "Queue is clear", "Calls that require your approval appear here live.", true) + "</div>";
+  } else {
+    // Cards still waiting are left alone, so a refresh keeps your scroll position and focus.
+    const cards = pendingCards();
+    if (!cards.length) box.innerHTML = "";
+    cards.forEach((c) => {
+      if (!pending.some((p) => p.id === c.getAttribute("data-id"))) c.remove();
+    });
+    pending.forEach((p) => { if (!cardOf(p.id)) box.insertAdjacentHTML("beforeend", pendingCard(p)); });
+  }
   $("pending-count").textContent = pending.length ? "(" + pending.length + ")" : "";
   $("pending-hints").hidden = pending.length === 0;
   const badge = $("live-badge");
@@ -1981,24 +2003,54 @@ function renderPending(pending) {
   document.title = pending.length ? "(" + pending.length + ") nodgate" : "nodgate";
 }
 
+function selectPending(id) {
+  selectedPendingId = id;
+  pendingCards().forEach((c) => c.classList.toggle("is-selected", c.getAttribute("data-id") === id));
+}
+
+// True when the line naming the server and tool is on screen.
+function cardInView(c) {
+  const head = c.querySelector(".pcard-head").getBoundingClientRect();
+  const view = $("live").getBoundingClientRect();
+  return head.top >= Math.max(0, view.top) && head.bottom <= Math.min(window.innerHeight, view.bottom);
+}
+function revealCard(c) {
+  c.scrollIntoView({ block: "nearest" });
+  if (!cardInView(c)) c.scrollIntoView({ block: "start" });
+}
+
+function moveSelection(step) {
+  const cur = pendingList.findIndex((p) => p.id === selectedPendingId);
+  const next = cur < 0 ? 0 : Math.max(0, Math.min(pendingList.length - 1, cur + step));
+  selectPending(pendingList[next].id);
+  revealCard(cardOf(selectedPendingId));
+}
+
+// A shortcut only answers a call that was picked on purpose and can be seen right now.
+function answerSelected(action) {
+  const c = selectedPendingId && cardOf(selectedPendingId);
+  if (!c) { toast("Press j or click a call to select it first"); return; }
+  if (!cardInView(c)) {
+    revealCard(c);
+    toast("Check this call, then press the key again");
+    return;
+  }
+  act(selectedPendingId, action);
+}
+
 $("pending").addEventListener("click", (ev) => {
+  const c = ev.target.closest(".pending-card");
+  if (!c) return;
+  const id = c.getAttribute("data-id");
   const cp = ev.target.closest("button[data-copy-pending]");
   if (cp) {
-    const p = pendingList[Number(cp.getAttribute("data-copy-pending"))];
+    const p = pendingList.find((x) => x.id === id);
     if (p) copyText(JSON.stringify(p.args, null, 2), cp);
     return;
   }
   const btn = ev.target.closest("button[data-act]");
-  if (!btn) {
-    const card = ev.target.closest(".pending-card");
-    if (card) {
-      selectedPendingIdx = Number(card.getAttribute("data-idx"));
-      renderPending(pendingList);
-    }
-    return;
-  }
-  const c = btn.closest(".pcard");
-  if (c) act(c.getAttribute("data-id"), btn.getAttribute("data-act"));
+  if (btn) act(id, btn.getAttribute("data-act"));
+  else selectPending(id);
 });
 
 // ---- tool alerts ----
@@ -2019,7 +2071,7 @@ function alertCard(a) {
 function renderToolAlerts(alerts) {
   alertsList = alerts;
   $("tool-alerts-section").hidden = alerts.length === 0;
-  $("tool-alerts").innerHTML = alerts.map(alertCard).join("");
+  draw("tool-alerts", alerts.map(alertCard).join(""));
   $("tool-alerts-count").textContent = alerts.length ? "(" + alerts.length + ")" : "";
   $("servers-alert-dot").hidden = alerts.length === 0;
 }
@@ -2058,7 +2110,7 @@ function renderSuggestions(list) {
   suggestionsList = list;
   const shown = list.filter((s) => dismissed.indexOf(s.id) === -1);
   $("suggest-section").hidden = shown.length === 0;
-  $("suggest").innerHTML = shown.map(suggestCard).join("");
+  draw("suggest", shown.map(suggestCard).join(""));
   $("suggest-count").textContent = shown.length ? "(" + shown.length + ")" : "";
 }
 
@@ -2421,6 +2473,7 @@ document.addEventListener("keydown", (ev) => {
   if (isTypingTarget(document.activeElement)) return;
 
   if (ev.key === "?") { ev.preventDefault(); setKbdModal($("kbd-modal").hidden); return; }
+  if (!$("kbd-modal").hidden) return; // the shortcuts window covers the page
   if (ev.key === "1") { showTab("live"); return; }
   if (ev.key === "2") { showTab("activity"); return; }
   if (ev.key === "3") { showTab("policy"); return; }
@@ -2432,25 +2485,10 @@ document.addEventListener("keydown", (ev) => {
     return;
   }
 
-  if (currentTab === "live" && pendingList.length > 0) {
-    if (ev.key === "j") {
-      selectedPendingIdx = Math.min(pendingList.length - 1, selectedPendingIdx + 1);
-      renderPending(pendingList);
-      return;
-    }
-    if (ev.key === "k") {
-      selectedPendingIdx = Math.max(0, selectedPendingIdx - 1);
-      renderPending(pendingList);
-      return;
-    }
-    if (ev.key === "a") {
-      const p = pendingList[selectedPendingIdx];
-      if (p) act(p.id, "approve");
-      return;
-    }
-    if (ev.key === "d") {
-      const p = pendingList[selectedPendingIdx];
-      if (p) act(p.id, "deny");
+  if (currentTab === "live" && pendingList.length > 0 && !$("drawer").classList.contains("open")) {
+    if (ev.key === "j" || ev.key === "k") { moveSelection(ev.key === "j" ? 1 : -1); return; }
+    if (ev.key === "a" || ev.key === "d") {
+      if (!ev.repeat) answerSelected(ev.key === "a" ? "approve" : "deny"); // a held key answers once
       return;
     }
   }
