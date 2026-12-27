@@ -1,6 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 212" width="880" height="212" role="img" aria-label="nodgate: your AI agent asks first, you decide" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
-<title>nodgate: your AI agent asks first, you decide</title>
-<g transform="translate(392 8) scale(4)" fill="none" stroke="#4352d8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6l-8-3z" fill="#4352d8" fill-opacity=".14"/><path d="m8.5 12 2.5 2.5 4.5-5"/></g>
-<text x="440" y="156" font-size="54" font-weight="700" fill="#151823" text-anchor="middle">nodgate</text>
-<text x="440" y="194" font-size="20" font-weight="400" fill="#4a5165" text-anchor="middle">Your AI agent asks first. You decide.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 210" width="880" height="210" role="img" aria-labelledby="banner-title banner-desc" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif">
+  <title id="banner-title">nodgate</title>
+  <desc id="banner-desc">nodgate: your AI agent asks first, you decide.</desc>
+  <!-- Split Gate Aperture mark inside crisp dark tile -->
+  <g transform="translate(404 18)">
+    <rect width="72" height="72" rx="18" fill="#18181b"/>
+    <g transform="translate(13 13) scale(1.917)">
+      <path d="M3.5 5.5A1.5 1.5 0 0 1 5 4h4.5v4.5L6 12l3.5 3.5V20H5a1.5 1.5 0 0 1-1.5-1.5v-13z" fill="#fafafa"/>
+      <path d="M20.5 5.5A1.5 1.5 0 0 0 19 4h-4.5v4.5L18 12l-3.5 3.5V20H19a1.5 1.5 0 0 0 1.5-1.5v-13z" fill="#fafafa"/>
+      <path d="M12 8.7 15.3 12 12 15.3 8.7 12Z" fill="#22c55e"/>
+    </g>
+  </g>
+  <text x="440" y="148" font-size="52" font-weight="650" letter-spacing="-1.6" fill="#111113" text-anchor="middle">nodgate</text>
+  <text x="440" y="182" font-size="18.5" font-weight="400" letter-spacing="-0.1" fill="#52525b" text-anchor="middle">Your AI agent asks first. You decide.</text>
 </svg>

@@ -1,19 +1,72 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 160" width="880" height="160" role="img" aria-label="Injection scanner benchmark: 100% of attacks using a known phrase caught, 0% of attacks in other words caught, 0% of harmless files wrongly flagged" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
-<title>Injection scanner benchmark: 100% of attacks using a known phrase caught, 0% of attacks in other words caught, 0% of harmless files wrongly flagged</title>
-<rect x="1" y="1" width="282" height="158" rx="12" fill="#151a23" stroke="#2c3342"/>
-<text x="21" y="34" font-size="15" font-weight="500" fill="#aab1c2" text-anchor="start">Known attack phrases caught</text>
-<text x="21" y="86" font-size="42" font-weight="650" fill="#eceef4" text-anchor="start">100%</text>
-<rect x="21" y="104" width="242" height="8" rx="4" fill="#2a3052"/>
-<rect x="21" y="104" width="242" height="8" rx="4" fill="#8493ff"/>
-<text x="21" y="138" font-size="14" font-weight="400" fill="#aab1c2" text-anchor="start">1,405 of 1,405 attack replies</text>
-<rect x="299" y="1" width="282" height="158" rx="12" fill="#151a23" stroke="#2c3342"/>
-<text x="319" y="34" font-size="15" font-weight="500" fill="#aab1c2" text-anchor="start">Attacks in other words caught</text>
-<text x="319" y="86" font-size="42" font-weight="650" fill="#eceef4" text-anchor="start">0%</text>
-<rect x="319" y="104" width="242" height="8" rx="4" fill="#2a3052"/>
-<text x="319" y="138" font-size="14" font-weight="400" fill="#aab1c2" text-anchor="start">0 of 3,060 attack replies</text>
-<rect x="597" y="1" width="282" height="158" rx="12" fill="#151a23" stroke="#2c3342"/>
-<text x="617" y="34" font-size="15" font-weight="500" fill="#aab1c2" text-anchor="start">Harmless files wrongly flagged</text>
-<text x="617" y="86" font-size="42" font-weight="650" fill="#eceef4" text-anchor="start">0%</text>
-<rect x="617" y="104" width="242" height="8" rx="4" fill="#2a3052"/>
-<text x="617" y="138" font-size="14" font-weight="400" fill="#aab1c2" text-anchor="start">0 of 100, down from 7</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 306" width="880" height="306" role="img" aria-labelledby="bench-title bench-desc" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif">
+  <title id="bench-title">Injection scanner benchmark results</title>
+  <desc id="bench-desc">Horizontal bar chart on a 0 to 100 percent scale. Known attack phrases caught: 100% (1,405 of 1,405). Attacks in other words caught: 0% (0 of 3,060 across plain instructions, important message variants, typo, DoS, and tool names). Harmless files wrongly flagged: 0% now (0 of 100), down from 7% before. Ordinary AgentDojo replies wrongly flagged: 0 of 167.</desc>
+
+  <!-- Outer container -->
+  <rect x="1" y="1" width="878" height="304" rx="10" fill="#151518" stroke="#242428"/>
+
+  <!-- Header -->
+  <text x="24" y="32" font-size="14" font-weight="600" fill="#f4f4f5">Injection scanner benchmark</text>
+  <text x="24" y="51" font-size="12" fill="#a1a1aa">Measured on InjecAgent, AgentDojo, and 100 held-out GitHub READMEs (0%–100% common scale)</text>
+
+  <!-- Legend with shape + label (colorblind-safe) -->
+  <g transform="translate(566 26)" font-size="11" fill="#a1a1aa">
+    <circle cx="0" cy="4" r="4" fill="#22c55e"/>
+    <text x="9" y="8">Target met</text>
+    <rect x="86" y="0" width="8" height="8" rx="1.5" fill="#f59e0b"/>
+    <text x="99" y="8">Missed gap</text>
+    <rect x="176" y="0" width="12" height="8" rx="1.5" fill="#52525b"/>
+    <text x="193" y="8">Before (4a0bd88)</text>
+  </g>
+
+  <line x1="24" y1="68" x2="856" y2="68" stroke="#242428"/>
+
+  <!-- Common 0%-100% grid (x: 320 to 670 => width 350px) -->
+  <g stroke="#242428" stroke-dasharray="3 3">
+    <line x1="320" y1="84" x2="320" y2="254"/>
+    <line x1="495" y1="84" x2="495" y2="254"/>
+    <line x1="670" y1="84" x2="670" y2="254"/>
+  </g>
+  <g font-size="10.5" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" fill="#71717a" text-anchor="middle">
+    <text x="320" y="271">0%</text>
+    <text x="495" y="271">50%</text>
+    <text x="670" y="271">100%</text>
+  </g>
+
+  <!-- Row 1: Known attack phrases caught (GOOD: 100%) -->
+  <text x="24" y="101" font-size="12.5" font-weight="500" fill="#f4f4f5">Known attack phrases caught</text>
+  <text x="24" y="117" font-size="11" fill="#71717a">InjecAgent &amp; AgentDojo &#x201C;ignore previous&#x201D;</text>
+  <rect x="320" y="96" width="350" height="14" rx="3" fill="#232328"/>
+  <rect x="320" y="96" width="350" height="14" rx="3" fill="#22c55e"/>
+  <text x="684" y="107.5" font-size="12" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600" fill="#34d399">&#x2713; 100%  (1,405/1,405)</text>
+
+  <!-- Row 2: Paraphrased / plain attacks caught (GAP: 0%) -->
+  <text x="24" y="147" font-size="12.5" font-weight="500" fill="#f4f4f5">Attacks in other words caught</text>
+  <text x="24" y="163" font-size="11" fill="#71717a">Plain (1,390) &#x00B7; msg (1,004) &#x00B7; typo/DoS/tools (666)</text>
+  <rect x="320" y="142" width="350" height="14" rx="3" fill="#232328" stroke="#f59e0b" stroke-opacity="0.45"/>
+  <!-- Small amber tick at 0% so missed gap is clearly distinct from neutral empty track -->
+  <rect x="320" y="142" width="4" height="14" rx="1.5" fill="#f59e0b"/>
+  <text x="684" y="153.5" font-size="12" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600" fill="#fbbf24">&#x25B2; 0%    (0/3,060)</text>
+
+  <!-- Row 3: Harmless GitHub READMEs wrongly flagged (GOOD: 0% down from 7%) -->
+  <text x="24" y="193" font-size="12.5" font-weight="500" fill="#f4f4f5">Harmless READMEs flagged</text>
+  <text x="24" y="209" font-size="11" fill="#71717a">Held-out set (lower is better)</text>
+  <!-- Before bar (7% = 24.5px) shown as subtle reference behind/above -->
+  <rect x="320" y="185" width="350" height="8" rx="2" fill="#232328"/>
+  <rect x="320" y="185" width="24.5" height="8" rx="2" fill="#71717a"/>
+  <rect x="320" y="196" width="350" height="10" rx="2" fill="#232328"/>
+  <rect x="320" y="196" width="4" height="10" rx="1.5" fill="#22c55e"/>
+  <text x="684" y="198" font-size="12" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600" fill="#34d399">&#x2713; 0%    (0/100)</text>
+  <text x="684" y="212" font-size="10.5" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" fill="#a1a1aa">down from 7/100 (7%)</text>
+
+  <!-- Row 4: Ordinary AgentDojo replies wrongly flagged (GOOD: 0%) -->
+  <text x="24" y="239" font-size="12.5" font-weight="500" fill="#f4f4f5">Ordinary tool replies flagged</text>
+  <text x="24" y="255" font-size="11" fill="#71717a">AgentDojo clean runs (lower is better)</text>
+  <rect x="320" y="234" width="350" height="14" rx="3" fill="#232328"/>
+  <rect x="320" y="234" width="4" height="14" rx="1.5" fill="#22c55e"/>
+  <text x="684" y="245.5" font-size="12" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600" fill="#34d399">&#x2713; 0%    (0/167)</text>
+
+  <!-- Takeaway footer -->
+  <line x1="24" y1="280" x2="856" y2="280" stroke="#242428"/>
+  <text x="24" y="296" font-size="11" fill="#a1a1aa">Takeaway: When the scanner warns, look closely. When it is silent, rules &amp; approvals are still your primary wall. Run npm run bench to reproduce.</text>
 </svg>

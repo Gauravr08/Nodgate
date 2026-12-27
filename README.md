@@ -8,10 +8,10 @@
 A local security gateway between your AI agent and its MCP tools.<br>
 Every tool call is checked, explained in plain English, and logged.
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-4352d8)](LICENSE)
-[![Node 22.13+](https://img.shields.io/badge/node-22.13%2B-4352d8)](https://nodejs.org)
-[![Protocol: MCP](https://img.shields.io/badge/protocol-MCP-4352d8)](https://modelcontextprotocol.io)
-[![Runs on your machine](https://img.shields.io/badge/runs-on%20your%20machine-4352d8)](#threat-model-honestly)
+[![License: MIT](https://img.shields.io/badge/license-MIT-18181b)](LICENSE)
+[![Node 22.13+](https://img.shields.io/badge/node-22.13%2B-18181b)](https://nodejs.org)
+[![Protocol: MCP](https://img.shields.io/badge/protocol-MCP-18181b)](https://modelcontextprotocol.io)
+[![Runs on your machine](https://img.shields.io/badge/runs-on%20your%20machine-18181b)](#threat-model-honestly)
 
 **[Quickstart](#quickstart)** · **[Benchmarks](#benchmarks)** · **[Rules](#write-your-rules)** · **[Commands](#commands)** · **[Threat model](#threat-model-honestly)**
 
@@ -19,7 +19,7 @@ Every tool call is checked, explained in plain English, and logged.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
-  <img alt="The nodgate dashboard: one call waiting for approval, a suggested rule, and the activity log with a blocked AWS key" src="docs/assets/dashboard-light.png">
+  <img alt="The nodgate dashboard: telemetry strip, one call waiting for approval, a suggested rule, and the activity log with a blocked AWS key" src="docs/assets/dashboard-light.png">
 </picture>
 
 <div align="center"><sub>The dashboard, with example data.</sub></div>
@@ -40,7 +40,7 @@ Every tool call is checked, explained in plain English, and logged.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/how-it-works-dark.svg">
-  <img alt="A request goes from your AI agent through nodgate, which finds secrets, applies your rules and asks you, to the MCP server. The reply is checked for hidden instructions and logged on the way back." src="docs/assets/how-it-works-light.svg">
+  <img alt="A request goes from your AI agent through nodgate, which scans secrets, applies your rules and asks you, to the MCP server. Replies are scanned for hidden instructions and logged. Tool definitions are vetted on first use." src="docs/assets/how-it-works-light.svg">
 </picture>
 
 Claude Code and similar clients can already allow or deny a tool **by name**. nodgate also looks at what is **inside** each call and its reply, and keeps one record across every client. Use both; they do not conflict.

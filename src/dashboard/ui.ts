@@ -6,374 +6,1387 @@ export const DASHBOARD_HTML = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>nodgate</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z%27 fill=%27%236366f1%27/%3E%3Cpath d=%27m8.5 12 2.5 2.5 4.5-5%27 stroke=%27white%27 stroke-width=%272.2%27 fill=%27none%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%276%27 fill=%27%2318181b%27/%3E%3Cg transform=%27translate(3 3) scale(0.75)%27%3E%3Cpath d=%27M3.5 5.5A1.5 1.5 0 0 1 5 4h4.5v4.5L6 12l3.5 3.5V20H5a1.5 1.5 0 0 1-1.5-1.5v-13z%27 fill=%27%23fafafa%27/%3E%3Cpath d=%27M20.5 5.5A1.5 1.5 0 0 0 19 4h-4.5v4.5L18 12l-3.5 3.5V20H19a1.5 1.5 0 0 0 1.5-1.5v-13z%27 fill=%27%23fafafa%27/%3E%3Cpath d=%27M12 8.7 15.3 12 12 15.3 8.7 12Z%27 fill=%27%2322c55e%27/%3E%3C/g%3E%3C/svg%3E">
 <style>
-  /* ---- design tokens: dark by default, light via prefers-color-scheme or data-theme ---- */
+  /* ---- Precision Monochrome tokens: dark default, light via prefers-color-scheme or data-theme ---- */
   :root {
     color-scheme: dark;
-    --bg-0: #0a0c11; --bg-1: #11141b; --bg-2: #181c26;
-    --border: #262b38; --border-strong: #353c4d;
-    --text: #eceef4; --text-2: #aab1c2; --text-3: #8991a6;
-    --accent: #8493ff; --accent-solid: #6272f2; --on-accent: #ffffff; --accent-subtle: rgba(132,147,255,.14);
-    --success: #4ade9b; --success-solid: #34d399; --on-success: #04150d; --success-subtle: rgba(52,211,153,.13);
-    --danger: #ff7b8a; --danger-solid: #ef4458; --danger-subtle: rgba(239,68,88,.14);
-    --warning: #f5b94a; --warning-subtle: rgba(245,185,74,.14);
-    --info: #6cb6ff; --info-subtle: rgba(108,182,255,.13);
-    --code-bg: #07090d;
-    --shadow-1: 0 1px 2px rgba(0,0,0,.35);
-    --shadow-2: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
-    --r-1: 6px; --r-2: 10px; --r-3: 14px;
-    --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
-    --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --ease: 150ms ease;
+    --bg-rail: #0b0b0c;
+    --bg-0: #0f0f11;
+    --bg-1: #151518;
+    --bg-2: #1c1c20;
+    --bg-3: #232328;
+    --border: #242428;
+    --border-strong: #34343b;
+    --text: #f4f4f5;
+    --text-2: #a1a1aa;
+    --text-3: #71717a;
+    --accent: #fafafa;
+    --on-accent: #09090b;
+    --accent-subtle: rgba(250,250,250,.08);
+    --ok: #34d399;
+    --ok-solid: #22c55e;
+    --ok-subtle: rgba(34,197,94,.11);
+    --ok-border: rgba(34,197,94,.28);
+    --warn: #fbbf24;
+    --warn-solid: #f59e0b;
+    --warn-subtle: rgba(245,158,11,.11);
+    --warn-border: rgba(245,158,11,.30);
+    --bad: #f87171;
+    --bad-solid: #ef4444;
+    --bad-subtle: rgba(239,68,68,.11);
+    --bad-border: rgba(239,68,68,.30);
+    --code-bg: #0c0c0e;
+    --backdrop: rgba(0,0,0,.55);
+    --shadow-float: 0 12px 36px rgba(0,0,0,.48), 0 0 0 1px var(--border);
+    --shadow-pop: 0 8px 24px rgba(0,0,0,.42), 0 0 0 1px var(--border-strong);
+    --r-1: 5px;
+    --r-2: 8px;
+    --r-3: 10px;
+    --rail-w: 224px;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    --ease: 140ms cubic-bezier(.2,.6,.2,1);
   }
   @media (prefers-color-scheme: light) {
     :root:not([data-theme="dark"]) {
       color-scheme: light;
-      --bg-0: #f4f5f8; --bg-1: #ffffff; --bg-2: #eef0f5;
-      --border: #dfe2ea; --border-strong: #c6cbd8;
-      --text: #151823; --text-2: #4a5165; --text-3: #5d6579;
-      --accent: #4352d8; --accent-solid: #4352d8; --on-accent: #ffffff; --accent-subtle: rgba(67,82,216,.1);
-      --success: #11703f; --success-solid: #15803d; --on-success: #ffffff; --success-subtle: rgba(21,128,61,.1);
-      --danger: #b4233a; --danger-solid: #c62a41; --danger-subtle: rgba(198,42,65,.09);
-      --warning: #8a5a00; --warning-subtle: rgba(217,150,20,.16);
-      --info: #1d5fa8; --info-subtle: rgba(29,95,168,.1);
-      --code-bg: #f6f7fa;
-      --shadow-1: 0 1px 2px rgba(20,24,40,.08);
-      --shadow-2: 0 1px 2px rgba(20,24,40,.06), 0 8px 24px rgba(20,24,40,.12);
+      --bg-rail: #f6f6f7;
+      --bg-0: #fbfbfc;
+      --bg-1: #ffffff;
+      --bg-2: #f1f1f3;
+      --bg-3: #e9e9ed;
+      --border: #e4e4e7;
+      --border-strong: #cfcfd5;
+      --text: #111113;
+      --text-2: #52525b;
+      --text-3: #71717a;
+      --accent: #18181b;
+      --on-accent: #fafafa;
+      --accent-subtle: rgba(24,24,27,.06);
+      --ok: #15803d;
+      --ok-solid: #16a34a;
+      --ok-subtle: rgba(22,163,74,.08);
+      --ok-border: rgba(22,163,74,.26);
+      --warn: #b45309;
+      --warn-solid: #d97706;
+      --warn-subtle: rgba(217,119,6,.09);
+      --warn-border: rgba(217,119,6,.28);
+      --bad: #b91c1c;
+      --bad-solid: #dc2626;
+      --bad-subtle: rgba(220,38,38,.08);
+      --bad-border: rgba(220,38,38,.26);
+      --code-bg: #f6f6f7;
+      --backdrop: rgba(17,17,19,.24);
+      --shadow-float: 0 12px 32px rgba(0,0,0,.12), 0 0 0 1px var(--border);
+      --shadow-pop: 0 8px 24px rgba(0,0,0,.10), 0 0 0 1px var(--border-strong);
     }
   }
   :root[data-theme="light"] {
     color-scheme: light;
-    --bg-0: #f4f5f8; --bg-1: #ffffff; --bg-2: #eef0f5;
-    --border: #dfe2ea; --border-strong: #c6cbd8;
-    --text: #151823; --text-2: #4a5165; --text-3: #5d6579;
-    --accent: #4352d8; --accent-solid: #4352d8; --on-accent: #ffffff; --accent-subtle: rgba(67,82,216,.1);
-    --success: #11703f; --success-solid: #15803d; --on-success: #ffffff; --success-subtle: rgba(21,128,61,.1);
-    --danger: #b4233a; --danger-solid: #c62a41; --danger-subtle: rgba(198,42,65,.09);
-    --warning: #8a5a00; --warning-subtle: rgba(217,150,20,.16);
-    --info: #1d5fa8; --info-subtle: rgba(29,95,168,.1);
-    --code-bg: #f6f7fa;
-    --shadow-1: 0 1px 2px rgba(20,24,40,.08);
-    --shadow-2: 0 1px 2px rgba(20,24,40,.06), 0 8px 24px rgba(20,24,40,.12);
+    --bg-rail: #f6f6f7;
+    --bg-0: #fbfbfc;
+    --bg-1: #ffffff;
+    --bg-2: #f1f1f3;
+    --bg-3: #e9e9ed;
+    --border: #e4e4e7;
+    --border-strong: #cfcfd5;
+    --text: #111113;
+    --text-2: #52525b;
+    --text-3: #71717a;
+    --accent: #18181b;
+    --on-accent: #fafafa;
+    --accent-subtle: rgba(24,24,27,.06);
+    --ok: #15803d;
+    --ok-solid: #16a34a;
+    --ok-subtle: rgba(22,163,74,.08);
+    --ok-border: rgba(22,163,74,.26);
+    --warn: #b45309;
+    --warn-solid: #d97706;
+    --warn-subtle: rgba(217,119,6,.09);
+    --warn-border: rgba(217,119,6,.28);
+    --bad: #b91c1c;
+    --bad-solid: #dc2626;
+    --bad-subtle: rgba(220,38,38,.08);
+    --bad-border: rgba(220,38,38,.26);
+    --code-bg: #f6f6f7;
+    --backdrop: rgba(17,17,19,.24);
+    --shadow-float: 0 12px 32px rgba(0,0,0,.12), 0 0 0 1px var(--border);
+    --shadow-pop: 0 8px 24px rgba(0,0,0,.10), 0 0 0 1px var(--border-strong);
   }
 
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
-    margin: 0; background: var(--bg-0); color: var(--text);
-    font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased;
+    margin: 0;
+    background: var(--bg-0);
+    color: var(--text);
+    font: 13px/1.5 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
   }
-  button, input, select { font: inherit; color: inherit; }
+  button, input, select, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
-  button:disabled { cursor: not-allowed; opacity: .45; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { cursor: not-allowed; opacity: .4; }
+  :focus-visible { outline: 1.5px solid var(--text); outline-offset: 2px; }
   .mono { font-family: var(--mono); }
-  .num, .tabular { font-variant-numeric: tabular-nums; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--text-3); }
   [hidden] { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  svg.i { width: 15px; height: 15px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
-  /* ---- top bar ---- */
-  .topbar {
-    position: sticky; top: 0; z-index: 20; height: 56px;
-    display: flex; align-items: center; gap: var(--s-4); padding: 0 var(--s-4);
-    background: var(--bg-0);
-    background: color-mix(in srgb, var(--bg-0) 78%, transparent);
-    -webkit-backdrop-filter: saturate(1.5) blur(14px); backdrop-filter: saturate(1.5) blur(14px);
-    border-bottom: 1px solid var(--border);
+  /* ---- app shell: left rail + main canvas ---- */
+  .shell {
+    display: grid;
+    grid-template-columns: var(--rail-w) minmax(0, 1fr);
+    height: 100vh;
+    width: 100vw;
   }
-  .brand { display: flex; align-items: center; gap: var(--s-2); font-weight: 650; font-size: 16px; letter-spacing: -.01em; }
-  .brand svg { width: 22px; height: 22px; color: var(--accent); }
+
+  .rail {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-rail);
+    border-right: 1px solid var(--border);
+    padding: 14px 10px 12px;
+    min-height: 0;
+    user-select: none;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 8px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    color: var(--text);
+  }
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    background: var(--accent);
+    color: var(--on-accent);
+    flex: none;
+  }
+  .brand-mark svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+  .brand-tag {
+    margin-left: auto;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text-3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    line-height: 14px;
+  }
+
+  .nav-group {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    padding: 0 8px 6px;
+  }
+  .nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .nav-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    height: 32px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--r-1);
+    background: transparent;
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    transition: background var(--ease), color var(--ease);
+  }
+  .nav-btn:hover { background: var(--bg-2); color: var(--text); }
+  .nav-btn[aria-selected="true"] {
+    background: var(--bg-2);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .nav-btn[aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    left: -10px;
+    top: 7px;
+    bottom: 7px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+  .nav-btn .label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav-btn .kbd-hint {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-3);
+    opacity: .7;
+  }
+  .badge-count {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background: var(--warn-subtle);
+    color: var(--warn);
+    box-shadow: inset 0 0 0 1px var(--warn-border);
+  }
+  .badge-alert {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--bad-solid);
+    flex: none;
+  }
+
+  .rail-foot {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .conn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 8px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .conn .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-3);
+    flex: none;
+  }
+  .conn.on { color: var(--text-2); }
+  .conn.on .dot { background: var(--ok-solid); box-shadow: 0 0 0 3px var(--ok-subtle); }
+  .rail-meta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-top: 4px;
+  }
+  .rail-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--r-1);
+    background: transparent;
+    color: var(--text-2);
+    font-size: 12px;
+    transition: background var(--ease), color var(--ease);
+  }
+  .rail-action:hover { background: var(--bg-2); color: var(--text); }
+  .rail-action.grow { flex: 1; justify-content: flex-start; }
+
+  /* ---- workspace pane ---- */
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100vh;
+    position: relative;
+  }
+  .mobile-bar {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    height: 48px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-rail);
+    flex: none;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 50px;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-0);
+    flex: none;
+  }
+  .topbar-title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -.015em;
+    margin: 0;
+  }
+  .topbar-sub {
+    font-size: 12px;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .topbar-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sync-pill {
+    font-size: 11px;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- warning banner ---- */
+  #banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 24px;
+    background: var(--warn-subtle);
+    border-bottom: 1px solid var(--warn-border);
+    color: var(--warn);
+    font-size: 12.5px;
+    flex: none;
+  }
+  #banner .msg { flex: 1; min-width: 0; word-break: break-word; }
+  #banner-x {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: var(--r-1);
+    background: transparent;
+    color: inherit;
+    opacity: .8;
+  }
+  #banner-x:hover { opacity: 1; background: var(--warn-subtle); }
+
+  /* ---- main scroll regions ---- */
+  .view {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 20px 24px 48px;
+    min-height: 0;
+  }
+  .view-inner {
+    max-width: 1180px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .view-wide {
+    max-width: none;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* ---- buttons & controls ---- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: var(--r-1);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-1);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background var(--ease), border-color var(--ease), color var(--ease), opacity var(--ease);
+  }
+  .btn:hover:not(:disabled) { background: var(--bg-2); border-color: var(--text-3); }
+  .btn.sm { height: 26px; padding: 0 8px; font-size: 12px; }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+  .btn.primary:hover:not(:disabled) { opacity: .88; background: var(--accent); border-color: var(--accent); }
+  .btn.success {
+    background: var(--ok-solid);
+    border-color: var(--ok-solid);
+    color: #052e16;
+  }
+  :root[data-theme="light"] .btn.success { color: #ffffff; }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .btn.success { color: #ffffff; } }
+  .btn.success:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn.danger-outline {
+    background: transparent;
+    border-color: var(--bad-border);
+    color: var(--bad);
+  }
+  .btn.danger-outline:hover:not(:disabled) { background: var(--bad-subtle); border-color: var(--bad-solid); }
+  .btn.ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-2);
+  }
+  .btn.ghost:hover:not(:disabled) { background: var(--bg-2); color: var(--text); border-color: transparent; }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid transparent;
+    border-radius: var(--r-1);
+    background: transparent;
+    color: var(--text-2);
+    transition: background var(--ease), color var(--ease), border-color var(--ease);
+  }
+  .icon-btn:hover:not(:disabled) { background: var(--bg-2); color: var(--text); border-color: var(--border); }
+  .icon-btn.bordered { border-color: var(--border); background: var(--bg-1); }
+
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 17px;
+    padding: 0 4px;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1;
+    color: var(--text-3);
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+
   .seg {
-    display: inline-flex; gap: 2px; padding: 3px; background: var(--bg-2);
-    border: 1px solid var(--border); border-radius: var(--r-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    padding: 2px;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-1);
   }
   .seg button {
-    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 0;
-    background: transparent; color: var(--text-2); border-radius: 7px; font-weight: 550;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 9px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 12px;
+    font-weight: 500;
     transition: background var(--ease), color var(--ease);
   }
   .seg button:hover { color: var(--text); }
-  .seg button[aria-selected="true"], .seg button[aria-pressed="true"] {
-    background: var(--bg-1); color: var(--text); box-shadow: var(--shadow-1), 0 0 0 1px var(--border);
+  .seg button[aria-pressed="true"], .seg button[aria-selected="true"] {
+    background: var(--bg-1);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0,0,0,.18), inset 0 0 0 1px var(--border);
   }
-  .badge-count {
-    min-width: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px; line-height: 18px; text-align: center;
-    font-weight: 700; background: var(--warning); color: #1c1300; font-variant-numeric: tabular-nums;
-  }
-  .topbar .right { margin-left: auto; display: flex; align-items: center; gap: var(--s-3); }
-  .conn {
-    display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 999px;
-    border: 1px solid var(--border); background: var(--bg-1); color: var(--text-2); font-size: 12px; font-weight: 550;
-  }
-  .conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
-  .conn.on { color: var(--success); }
-  .conn.on .dot { background: var(--success-solid); box-shadow: 0 0 0 3px var(--success-subtle); }
-  .icon-btn {
-    display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px;
-    border: 1px solid var(--border); background: var(--bg-1); color: var(--text-2); border-radius: var(--r-2);
-    transition: background var(--ease), color var(--ease), border-color var(--ease);
-  }
-  .icon-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--bg-2); }
 
-  /* ---- layout ---- */
-  main { max-width: 1200px; margin: 0 auto; padding: var(--s-5) var(--s-4) 64px; }
-  .section { margin-top: var(--s-5); }
-  .section-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3); margin-bottom: var(--s-3); }
-  .section-head h2 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.005em; }
-  .section-head .count { color: var(--text-3); font-variant-numeric: tabular-nums; font-weight: 500; margin-left: 6px; }
-  .section-head .tools { margin-left: auto; display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
-  .card { background: var(--bg-1); border: 1px solid var(--border); border-radius: var(--r-3); box-shadow: var(--shadow-1); }
-
-  /* ---- banner ---- */
-  #banner {
-    display: flex; align-items: flex-start; gap: var(--s-3); padding: 10px var(--s-4);
-    background: var(--warning-subtle); color: var(--warning); border-bottom: 1px solid var(--border);
-    font-size: 13px; font-weight: 500;
+  .field, .search {
+    height: 30px;
+    padding: 0 9px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-1);
+    background: var(--bg-1);
+    color: var(--text);
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color var(--ease), background var(--ease);
   }
-  #banner .msg { flex: 1; padding-top: 1px; color: var(--text); }
-  #banner svg.i { margin-top: 2px; }
-  #banner button { background: transparent; border: 0; color: var(--warning); padding: 2px; border-radius: var(--r-1); display: inline-flex; }
-  #banner button:hover { background: var(--warning-subtle); }
+  .field:hover, .search:hover { border-color: var(--border-strong); }
+  .field:focus, .search:focus { border-color: var(--text-3); }
+  .field[aria-invalid="true"] { border-color: var(--bad-solid); }
+  .search { width: 250px; padding-left: 29px; }
+  .search-wrap { position: relative; display: inline-flex; align-items: center; }
+  .search-wrap svg.i { position: absolute; left: 9px; color: var(--text-3); pointer-events: none; width: 13px; height: 13px; }
+  .search-wrap .kbd { position: absolute; right: 6px; pointer-events: none; }
 
-  /* ---- stat tiles ---- */
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-3); }
-  .stat { padding: var(--s-4); position: relative; }
-  .stat .label { color: var(--text-2); font-size: 12px; font-weight: 550; text-transform: uppercase; letter-spacing: .05em; }
-  .stat .value { font-size: 30px; line-height: 1.15; font-weight: 650; letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
-  .stat::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
-  .stat.ok::before { background: var(--success-solid); } .stat.ok .value { color: var(--success); }
-  .stat.bad::before { background: var(--danger-solid); } .stat.bad .value { color: var(--danger); }
-  .stat.warn::before { background: var(--warning); } .stat.warn .value { color: var(--warning); }
-  .stat.info::before { background: var(--info); }
+  /* ---- surfaces, pills, chips ---- */
+  .card {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: var(--r-2);
+  }
 
-  /* ---- chips, pills ---- */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: .01em;
+    white-space: nowrap;
+    border: 1px solid transparent;
+    line-height: 1;
+  }
+  .pill::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    flex: none;
+  }
+  .pill.nodot::before { display: none; }
+  .pill.ok { color: var(--ok); background: var(--ok-subtle); border-color: var(--ok-border); }
+  .pill.bad { color: var(--bad); background: var(--bad-subtle); border-color: var(--bad-border); }
+  .pill.warn { color: var(--warn); background: var(--warn-subtle); border-color: var(--warn-border); }
+  .pill.info { color: var(--text-2); background: var(--bg-2); border-color: var(--border); }
+
   .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
   .chip {
-    display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
-    background: var(--danger-subtle); color: var(--danger); border: 1px solid transparent; white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    height: 19px;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-2);
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    white-space: nowrap;
   }
-  .pill {
-    display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; white-space: nowrap;
-  }
-  .pill.ok { background: var(--success-subtle); color: var(--success); }
-  .pill.bad { background: var(--danger-subtle); color: var(--danger); }
-  .pill.warn { background: var(--warning-subtle); color: var(--warning); }
-  .pill.info { background: var(--info-subtle); color: var(--info); }
-  .pill.muted { background: var(--bg-2); color: var(--text-2); }
+  .chip.bad { color: var(--bad); background: var(--bad-subtle); border-color: var(--bad-border); }
+  .chip.warn { color: var(--warn); background: var(--warn-subtle); border-color: var(--warn-border); }
 
-  /* ---- pending approvals ---- */
-  .pending-list { display: grid; gap: var(--s-3); }
-  .pcard { padding: var(--s-4); border-left: 3px solid var(--warning); }
-  .pcard-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
-  .pcard-title { font-family: var(--mono); font-size: 14px; font-weight: 650; word-break: break-all; }
-  .pcard .wait { margin-left: auto; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .pcard .chips { margin-top: var(--s-2); }
-  pre.code {
-    margin: var(--s-3) 0 0; padding: var(--s-3); max-height: 180px; overflow: auto;
-    background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--r-2);
-    font: 12.5px/1.55 var(--mono); color: var(--text); white-space: pre-wrap; word-break: break-word;
+  .code {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: var(--r-1);
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 240px;
+    overflow: auto;
   }
-  .actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+  .code-wrap { position: relative; }
+  .copy-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    height: 22px;
+    padding: 0 7px;
+    font-size: 11px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg-1);
+    color: var(--text-2);
+    opacity: .85;
+    transition: opacity var(--ease), color var(--ease), border-color var(--ease);
+  }
+  .copy-btn:hover { opacity: 1; color: var(--text); border-color: var(--border-strong); }
+
+  /* ---- telemetry strip (Live view) ---- */
+  .telemetry {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(220px, 1.45fr);
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: var(--r-2);
+    overflow: hidden;
+  }
+  .metric {
+    padding: 14px 16px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .metric:last-child { border-right: 0; }
+  .metric-k {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: .05em;
+  }
+  .metric-k .dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+  .metric-k .dot.ok { background: var(--ok-solid); }
+  .metric-k .dot.bad { background: var(--bad-solid); }
+  .metric-k .dot.warn { background: var(--warn-solid); }
+  .metric-k .dot.info { background: var(--text-3); }
+  .metric-v {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -.03em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric-s {
+    font-size: 11.5px;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .ratio-bar {
+    display: flex;
+    width: 100%;
+    height: 4px;
+    border-radius: 99px;
+    overflow: hidden;
+    background: var(--bg-2);
+    gap: 1px;
+    margin-top: 2px;
+  }
+  .ratio-bar .seg-ok { background: var(--ok-solid); }
+  .ratio-bar .seg-bad { background: var(--bad-solid); }
+  .ratio-bar .seg-warn { background: var(--warn-solid); }
+  .ratio-bar .seg-info { background: var(--text-3); opacity: .45; }
+
+  .spark-svg { width: 100%; height: 32px; display: block; margin-top: 2px; }
+
+  /* ---- sections ---- */
+  .section { display: flex; flex-direction: column; gap: 10px; }
+  .section-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .section-title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .count {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-3);
+  }
+  .section-help { margin: -4px 0 0; font-size: 12px; color: var(--text-3); }
+  .section-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* ---- cards: pending approvals, tool alerts, suggestions ---- */
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+  .pcard {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color var(--ease), background var(--ease);
+  }
+  .pcard.alert-card { border-left: 2px solid var(--bad-solid); }
+  .pcard.pending-card { border-left: 2px solid var(--warn-solid); position: relative; overflow: hidden; padding-top: 15px; }
+  .pcard.pending-card.is-selected {
+    border-color: var(--border-strong);
+    border-left-color: var(--warn-solid);
+    background: var(--bg-2);
+    box-shadow: 0 0 0 1px var(--border-strong);
+  }
+  .pcard.suggest-card { border-left: 2px solid var(--text-3); }
+  .pcard-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pcard-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .pcard-title .slash { color: var(--text-3); font-weight: 400; margin: 0 2px; }
+  .wait {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--warn);
+    font-variant-numeric: tabular-nums;
+  }
+  .wait-track {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--bg-2);
+    overflow: hidden;
+  }
+  .wait-fill { height: 100%; background: var(--warn-solid); transition: width 900ms linear; }
+  .pcard-why { font-size: 12.5px; color: var(--text-2); margin: 0; }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding-top: 2px;
+  }
   .actions .grow { flex: 1; }
-  .actions .divider { width: 1px; align-self: stretch; background: var(--border); margin: 0 var(--s-2); }
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px;
-    border-radius: var(--r-2); border: 1px solid var(--border-strong); background: var(--bg-2); color: var(--text);
-    font-weight: 600; font-size: 13px; transition: background var(--ease), border-color var(--ease), transform var(--ease);
-  }
-  .btn:hover:not(:disabled) { border-color: var(--text-3); }
-  .btn:active:not(:disabled) { transform: translateY(1px); }
-  .btn.primary { background: var(--accent-solid); border-color: transparent; color: var(--on-accent); }
-  .btn.primary:hover:not(:disabled) { filter: brightness(1.1); }
-  .btn.success { background: var(--success-solid); border-color: transparent; color: var(--on-success); }
-  .btn.success:hover:not(:disabled) { filter: brightness(1.08); }
-  .btn.danger-outline { background: transparent; border-color: var(--danger-solid); color: var(--danger); }
-  .btn.danger-outline:hover:not(:disabled) { background: var(--danger-subtle); border-color: var(--danger-solid); }
-  .btn.ghost { background: transparent; border-color: transparent; color: var(--text-2); font-weight: 550; }
-  .btn.ghost:hover:not(:disabled) { background: var(--bg-2); color: var(--text); border-color: transparent; }
+  .actions .sep-v { width: 1px; height: 18px; background: var(--border); margin: 0 4px; }
+  .help-inline { font-size: 12px; color: var(--text-3); }
 
+  /* ---- empty state ---- */
   .empty {
-    display: flex; flex-direction: column; align-items: center; gap: var(--s-2); text-align: center;
-    padding: var(--s-6) var(--s-4); color: var(--text-2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 6px;
+    padding: 34px 20px;
+    color: var(--text-3);
   }
-  .empty svg.i { width: 22px; height: 22px; color: var(--success); }
-  .empty.neutral svg.i { color: var(--text-3); }
-  .empty .title { color: var(--text); font-weight: 600; }
-  .empty p { margin: 0; max-width: 46ch; }
+  .empty.compact { padding: 24px 16px; }
+  .empty svg.i { width: 18px; height: 18px; color: var(--text-3); opacity: .75; margin-bottom: 2px; }
+  .empty strong { color: var(--text-2); font-size: 13px; font-weight: 500; }
+  .empty span { font-size: 12px; color: var(--text-3); max-width: 340px; }
 
   /* ---- audit table ---- */
-  .search {
-    height: 32px; width: 220px; max-width: 100%; padding: 0 10px; background: var(--bg-1);
-    border: 1px solid var(--border); border-radius: var(--r-2); color: var(--text);
-    transition: border-color var(--ease);
+  .table-wrap { overflow-x: auto; }
+  table.audit-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
   }
-  .search::placeholder { color: var(--text-3); }
-  .search:hover { border-color: var(--border-strong); }
-  .table-card { padding: 0; }
-  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
-  th {
-    position: sticky; top: 56px; z-index: 5; background: var(--bg-1); text-align: left; font-weight: 600; font-size: 12px;
-    color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; padding: 10px var(--s-3);
+  table.audit-tbl thead th {
+    text-align: left;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    padding: 9px 12px;
     border-bottom: 1px solid var(--border);
+    background: var(--bg-1);
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    z-index: 2;
   }
-  th:first-child { border-top-left-radius: var(--r-3); } th:last-child { border-top-right-radius: var(--r-3); }
-  td { padding: 10px var(--s-3); border-bottom: 1px solid var(--border); vertical-align: middle; }
-  tbody tr:last-child td { border-bottom: 0; }
-  tr.row { cursor: pointer; transition: background var(--ease); }
-  tr.row:hover { background: var(--bg-2); }
-  tr.row:focus-visible { outline-offset: -2px; }
-  td.t { color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  td.why { color: var(--text-2); }
-  td.dur, th.dur { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  td.dur { color: var(--text-2); }
-  .sep { color: var(--text-3); }
-  tr.detail td { background: var(--bg-0); padding: var(--s-4); }
-  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--s-3); }
-  .kv .k { color: var(--text-3); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
-  .kv .v { margin-top: 2px; word-break: break-word; }
-  tr.detail pre.code { margin-top: var(--s-3); }
+  table.audit-tbl thead th.dur { text-align: right; }
+  table.audit-tbl tbody tr.row {
+    cursor: pointer;
+    border-bottom: 1px solid var(--border);
+    transition: background var(--ease);
+  }
+  table.audit-tbl tbody tr.row:last-child { border-bottom: 0; }
+  table.audit-tbl tbody tr.row:hover { background: var(--bg-2); }
+  table.audit-tbl tbody tr.row.is-active { background: var(--accent-subtle); box-shadow: inset 2px 0 0 var(--accent); }
+  table.audit-tbl tbody td {
+    padding: 9px 12px;
+    vertical-align: middle;
+  }
+  td.t {
+    color: var(--text-3);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    width: 82px;
+  }
+  td.target {
+    font-family: var(--mono);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  td.target .srv { color: var(--text-3); }
+  td.target .sep { color: var(--text-3); margin: 0 3px; opacity: .55; }
+  td.target .tl { color: var(--text); font-weight: 500; }
+  td.why { color: var(--text-2); max-width: 440px; }
+  td.dur {
+    text-align: right;
+    color: var(--text-3);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    width: 76px;
+  }
 
-  /* ---- policy ---- */
-  .policy-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--s-4); justify-content: space-between; }
-  .policy-head h2 { margin: 0 0 4px; font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
-  .help { margin: 0; color: var(--text-2); max-width: 62ch; }
-  .steps { display: flex; align-items: center; gap: var(--s-2); list-style: none; margin: 0; padding: 0; }
-  .steps li { display: flex; align-items: center; gap: var(--s-2); color: var(--text-3); font-weight: 550; font-size: 13px; }
-  .steps li + li::before { content: ""; width: 24px; height: 1px; background: var(--border-strong); margin-right: var(--s-1); }
-  .steps .n {
-    width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-    border: 1px solid var(--border-strong); font-size: 12px; font-variant-numeric: tabular-nums; transition: all var(--ease);
+  /* ---- slide-over inspector drawer ---- */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: var(--backdrop);
+    z-index: 40;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+  .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+  .drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(460px, 100vw);
+    background: var(--bg-1);
+    border-left: 1px solid var(--border);
+    box-shadow: var(--shadow-float);
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 200ms cubic-bezier(.2,.7,.2,1);
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 16px 18px 14px;
+    border-bottom: 1px solid var(--border);
+    flex: none;
+  }
+  .drawer-title {
+    font-family: var(--mono);
+    font-size: 13.5px;
+    font-weight: 600;
+    word-break: break-word;
+    margin: 0 0 6px;
+  }
+  .drawer-sub {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .drawer-sec-k {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    margin: 0 0 6px;
+  }
+  .pipeline-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: var(--r-1);
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .pipeline-step { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--r-1);
+    overflow: hidden;
+  }
+  .meta-cell {
+    background: var(--bg-1);
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .meta-cell .k { font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+  .meta-cell .v { font-size: 12px; color: var(--text); font-family: var(--mono); word-break: break-word; }
+  .drawer-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-rail);
+    flex: none;
+  }
+
+  /* ---- policy view: precedence ladder + sticky sim rail ---- */
+  .policy-intro {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .policy-intro p { margin: 0; font-size: 12.5px; color: var(--text-2); }
+  .steps {
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+  }
+  .steps li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-3);
+    font-weight: 500;
+  }
+  .steps li .n {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 10.5px;
+    font-family: var(--mono);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-1);
+    color: var(--text-3);
   }
   .steps li.current { color: var(--text); }
-  .steps li.current .n { background: var(--accent-solid); border-color: transparent; color: var(--on-accent); }
-  .steps li.done { color: var(--text-2); }
-  .steps li.done .n { background: var(--success-subtle); border-color: transparent; color: var(--success); }
-  .policy-grid { display: grid; grid-template-columns: 1fr; gap: var(--s-4); margin-top: var(--s-4); align-items: start; }
-  @media (min-width: 1000px) { .policy-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-  .editor { padding: 0; }
-  .editor-bar { border-radius: var(--r-3) var(--r-3) 0 0; }
-  textarea#yaml { border-radius: 0; }
-  .editor-foot { position: sticky; bottom: 0; z-index: 5; background: var(--bg-1); border-radius: 0 0 var(--r-3) var(--r-3); }
-  .editor-bar { display: flex; align-items: center; gap: var(--s-3); padding: 10px var(--s-3); border-bottom: 1px solid var(--border); background: var(--bg-2); }
-  .editor-bar .name { font: 12px var(--mono); color: var(--text-2); }
-  .unsaved { display: inline-flex; align-items: center; gap: 6px; color: var(--warning); font-size: 12px; font-weight: 600; margin-left: auto; }
-  .unsaved::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
-  textarea#yaml {
-    display: block; width: 100%; height: 420px; resize: vertical; border: 0; padding: var(--s-3) var(--s-4);
-    background: var(--code-bg); color: var(--text); font: 13px/1.6 var(--mono); tab-size: 2; outline-offset: -2px;
+  .steps li.current .n { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .steps li.done { color: var(--ok); }
+  .steps li.done .n { background: var(--ok-subtle); border-color: var(--ok-border); color: var(--ok); }
+  .steps li + li::before {
+    content: "";
+    width: 16px;
+    height: 1px;
+    background: var(--border-strong);
+    margin-right: 2px;
   }
-  .editor-foot { display: flex; flex-wrap: wrap; gap: var(--s-2); padding: var(--s-3); border-top: 1px solid var(--border); }
-  .hint { color: var(--text-3); font-size: 12px; align-self: center; margin-left: auto; }
-  .results { padding: var(--s-4); min-height: 200px; }
-  .results .help { font-size: 13px; margin: 0 0 var(--s-3); }
-  .results h3 { margin: 0 0 2px; font-size: 15px; font-weight: 650; }
-  .results .stats { grid-template-columns: repeat(2, 1fr); }
-  .results .stat .value { font-size: 24px; }
-  .notes { margin: var(--s-3) 0 0; color: var(--text-2); font-size: 12.5px; display: grid; gap: 2px; }
-  .changes { list-style: none; margin: var(--s-3) 0 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-2); }
-  .changes li { padding: 10px var(--s-3); display: grid; gap: 4px; border-bottom: 1px solid var(--border); }
-  .changes li:last-child { border-bottom: 0; }
-  .changes .line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
-  .changes .arrow { color: var(--text-3); }
-  .changes .rule { margin-left: auto; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .changes .why { color: var(--text-2); font-size: 12.5px; }
-  .callout { display: flex; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--r-2); border: 1px solid transparent; margin-top: var(--s-3); }
-  .callout .body { flex: 1; min-width: 0; }
-  .callout svg.i { margin-top: 2px; }
-  .callout.err { background: var(--danger-subtle); color: var(--danger); border-color: var(--danger-subtle); }
-  .callout.ok { background: var(--success-subtle); color: var(--success); border-color: var(--success-subtle); }
-  .callout pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.55 var(--mono); }
-  #pmsg .callout:first-child { margin-top: var(--s-4); }
 
-  /* ---- simple editor ---- */
-  .field {
-    display: block; width: 100%; min-height: 36px; padding: 8px 10px; background: var(--bg-1); color: var(--text);
-    border: 1px solid var(--border); border-radius: var(--r-1); transition: border-color var(--ease), box-shadow var(--ease);
+  .policy-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, .85fr);
+    gap: 16px;
+    align-items: start;
   }
-  .field::placeholder { color: var(--text-3); }
-  .field:hover { border-color: var(--border-strong); }
-  .field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-subtle); }
-  .field[aria-invalid="true"] { border-color: var(--danger-solid); }
-  .field.num { width: 90px; }
-  #simple { padding: var(--s-4); display: grid; gap: var(--s-5); background: var(--bg-0); }
-  .sgroup h3 { margin: 0 0 2px; font-size: 14px; font-weight: 650; }
-  .sgroup .help { font-size: 13px; margin-bottom: var(--s-3); }
-  .toolbar { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
-  .rule { padding: var(--s-3); display: grid; gap: var(--s-3); margin-top: var(--s-3); }
-  .rule-head { display: flex; align-items: center; gap: var(--s-2); }
-  .rule-head .grow, .limit-line .grow { flex: 1; }
-  .rule-head strong { font-weight: 650; }
-  .rule-tools { display: flex; gap: var(--s-2); margin-left: auto; }
-  select.pillsel { width: auto; min-height: 30px; padding: 3px 10px; border: 1px solid transparent; font-size: 13px; }
-  select.pillsel option { background: var(--bg-1); color: var(--text); }
-  .rule-sum { color: var(--text-2); font-size: 13px; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
-  .fld { display: grid; gap: 4px; align-content: start; }
-  .fld label { font-size: 12px; font-weight: 600; color: var(--text-2); }
-  .conds { display: grid; gap: var(--s-2); }
-  .chk { display: flex; align-items: flex-start; gap: var(--s-2); cursor: pointer; min-height: 24px; }
-  .chk input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent-solid); }
-  .muted { color: var(--text-3); }
-  details.more > summary { cursor: pointer; color: var(--text-2); font-weight: 600; font-size: 13px; padding: 4px 0; }
-  .argrow { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: var(--s-2); align-items: center; margin-top: var(--s-2); }
-  .argrow.ro { grid-template-columns: auto auto 1fr auto auto; font-size: 13px; }
-  .hintline { color: var(--text-3); font-size: 12px; margin: var(--s-2) 0; }
-  .menu { position: relative; }
-  .menu > summary { list-style: none; cursor: pointer; }
-  .menu > summary::-webkit-details-marker { display: none; }
+  .editor-card { display: flex; flex-direction: column; overflow: hidden; }
+  .editor-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-rail);
+  }
+  .editor-file { font-family: var(--mono); font-size: 12px; color: var(--text-2); }
+  .unsaved {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    color: var(--warn);
+    font-weight: 500;
+  }
+  .unsaved::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--warn-solid); }
+
+  #simple {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  #yaml {
+    width: 100%;
+    min-height: 490px;
+    resize: vertical;
+    border: 0;
+    outline: none;
+    padding: 14px 16px;
+    background: var(--code-bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+    tab-size: 2;
+  }
+  .editor-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-rail);
+    flex-wrap: wrap;
+  }
+  .editor-foot .hint { margin-left: auto; font-size: 11.5px; color: var(--text-3); }
+
+  /* simple editor groups */
+  .sgroup { display: flex; flex-direction: column; gap: 8px; }
+  .sgroup-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .sgroup h3 { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+  .sgroup .help { margin: 0; font-size: 12px; color: var(--text-3); }
+  .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+  /* precedence ladder */
+  .ladder {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .ladder-item {
+    position: relative;
+    padding-left: 34px;
+    padding-bottom: 8px;
+  }
+  .ladder-item:last-child { padding-bottom: 0; }
+  .ladder-item::before {
+    content: "";
+    position: absolute;
+    left: 11px;
+    top: 22px;
+    bottom: 0;
+    width: 1px;
+    background: var(--border-strong);
+  }
+  .ladder-item:last-child::before { display: none; }
+  .ladder-num {
+    position: absolute;
+    left: 0;
+    top: 9px;
+    width: 23px;
+    height: 23px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-2);
+    background: var(--bg-2);
+    border: 1px solid var(--border-strong);
+    z-index: 1;
+  }
+  .rule-box {
+    background: var(--bg-0);
+    border: 1px solid var(--border);
+    border-radius: var(--r-2);
+    transition: border-color var(--ease), box-shadow var(--ease);
+  }
+  .rule-box:hover { border-color: var(--border-strong); }
+  .rule-box.is-open { background: var(--bg-1); border-color: var(--border-strong); }
+  .rule-box.dragging { opacity: .45; }
+  .rule-box.drag-over { box-shadow: 0 -2px 0 0 var(--accent); }
+  .rule-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    cursor: pointer;
+    min-height: 40px;
+  }
+  .drag-handle {
+    color: var(--text-3);
+    cursor: grab;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 3px;
+  }
+  .drag-handle:hover { color: var(--text); background: var(--bg-2); }
+  .drag-handle:active { cursor: grabbing; }
+  .rule-sum {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rule-flags { display: inline-flex; gap: 4px; flex: none; }
+  .rule-tools { display: inline-flex; align-items: center; gap: 1px; flex: none; }
+  select.pillsel {
+    appearance: none;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    outline: none;
+    flex: none;
+  }
+  select.pillsel.ok { color: var(--ok); background: var(--ok-subtle); border-color: var(--ok-border); }
+  select.pillsel.warn { color: var(--warn); background: var(--warn-subtle); border-color: var(--warn-border); }
+  select.pillsel.bad { color: var(--bad); background: var(--bad-subtle); border-color: var(--bad-border); }
+
+  .rule-editor {
+    padding: 12px 12px 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fld { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .fld label { font-size: 11px; color: var(--text-3); font-weight: 500; }
+  .conds { display: flex; flex-direction: column; gap: 6px; }
+  .chk { display: inline-flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--text-2); cursor: pointer; }
+  .chk input { margin-top: 3px; accent-color: var(--accent); }
+  details.more summary {
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--text-2);
+    font-weight: 500;
+    padding: 2px 0;
+  }
+  details.more[open] summary { margin-bottom: 8px; }
+  .argrow { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .argrow.ro { grid-template-columns: auto auto 1fr auto auto; }
+  .argrow code { font-family: var(--mono); font-size: 12px; padding: 2px 6px; background: var(--bg-2); border-radius: 4px; }
+  .hintline { font-size: 11.5px; color: var(--text-3); margin: 2px 0 8px; }
+
+  /* template popover */
+  details.menu { position: relative; }
+  details.menu summary { list-style: none; }
+  details.menu summary::-webkit-details-marker { display: none; }
   .menu-list {
-    position: absolute; z-index: 10; top: 100%; left: 0; margin-top: 4px; min-width: 230px; padding: 4px; display: grid;
-    background: var(--bg-1); border: 1px solid var(--border-strong); border-radius: var(--r-2); box-shadow: var(--shadow-2);
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    min-width: 210px;
+    background: var(--bg-1);
+    border-radius: var(--r-2);
+    box-shadow: var(--shadow-pop);
+    padding: 4px;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
   }
-  .menu-list .btn { justify-content: flex-start; }
-  .roots { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: grid; gap: var(--s-2); }
-  .roots li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: 4px 4px 4px 10px; background: var(--bg-1); border: 1px solid var(--border); border-radius: var(--r-1); }
-  .roots code { word-break: break-all; }
-  .addrow { display: flex; gap: var(--s-2); }
-  .limit-line { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
-  .limit-line label { font-size: 13px; color: var(--text-2); }
-  .empty-card { margin-top: var(--s-3); }
+  .menu-list .btn { justify-content: flex-start; width: 100%; height: 28px; }
+
+  /* roots & limits */
+  .roots { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .roots li {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 3px 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-1);
+    background: var(--bg-0);
+  }
+  .roots code { font-family: var(--mono); font-size: 12px; }
+  .addrow { display: flex; gap: 6px; }
+  .addrow .field { flex: 1; }
+  .limit-card {
+    padding: 10px 12px;
+    background: var(--bg-0);
+    border: 1px solid var(--border);
+    border-radius: var(--r-2);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .limit-line { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
+  .limit-line .field { width: 92px; font-family: var(--mono); }
+
+  /* simulation rail */
+  .sim-panel {
+    position: sticky;
+    top: 0;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .sim-panel h3 { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+  .sim-panel .help { margin: -8px 0 0; font-size: 12px; color: var(--text-3); }
+  .sim-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--r-1);
+    overflow: hidden;
+  }
+  .sim-tile { background: var(--bg-0); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+  .sim-tile .k { font-size: 11px; color: var(--text-3); }
+  .sim-tile .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .sim-tile.ok .v { color: var(--ok); }
+  .sim-tile.bad .v { color: var(--bad); }
+  .sim-tile.warn .v { color: var(--warn); }
+  .sim-notes { font-size: 11.5px; color: var(--text-3); display: flex; flex-direction: column; gap: 3px; }
+  .changes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+  .changes li {
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-1);
+    background: var(--bg-0);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .changes .line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+  .changes .arrow { color: var(--text-3); font-size: 11px; }
+  .changes .rule { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+  .changes .why { font-size: 11.5px; color: var(--text-2); }
+
+  /* callout */
+  .callout {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px 12px;
+    border-radius: var(--r-1);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+  }
+  .callout.ok { background: var(--ok-subtle); border-color: var(--ok-border); color: var(--ok); }
+  .callout.err { background: var(--bad-subtle); border-color: var(--bad-border); color: var(--bad); }
+  .callout pre { margin: 0; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+
+  /* ---- servers grid ---- */
+  .servers-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 12px;
+  }
+  .srv-card {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .srv-head { display: flex; align-items: center; gap: 8px; }
+  .srv-name { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .srv-meta { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; display: flex; gap: 10px; flex-wrap: wrap; }
+  .srv-tools { display: flex; flex-wrap: wrap; gap: 4px; max-height: 110px; overflow-y: auto; }
+  .srv-foot { display: flex; gap: 6px; padding-top: 4px; border-top: 1px solid var(--border); margin-top: auto; }
+
+  /* ---- shortcuts modal ---- */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: var(--backdrop);
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+  }
+  .modal {
+    width: min(440px, 100%);
+    background: var(--bg-1);
+    border-radius: var(--r-3);
+    box-shadow: var(--shadow-float);
+    overflow: hidden;
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-head h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
+  .klist { padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 7px; }
+  .krow { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; color: var(--text-2); }
+  .krow .keys { display: inline-flex; gap: 4px; }
 
   /* ---- toasts ---- */
-  #toasts { position: fixed; right: var(--s-4); bottom: var(--s-4); z-index: 50; display: grid; gap: var(--s-2); max-width: calc(100vw - 32px); }
-  .toast {
-    display: flex; align-items: center; gap: var(--s-2); padding: 10px var(--s-4); background: var(--bg-2);
-    border: 1px solid var(--border-strong); border-radius: var(--r-2); box-shadow: var(--shadow-2); font-weight: 550;
-    animation: toast-in 180ms ease;
+  #toasts {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
   }
-  .toast svg.i { color: var(--success); }
-  @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .toast {
+    padding: 9px 13px;
+    border-radius: var(--r-2);
+    background: var(--bg-1);
+    color: var(--text);
+    font-size: 12.5px;
+    box-shadow: var(--shadow-pop);
+    animation: toastIn 160ms ease;
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
   /* ---- responsive ---- */
-  @media (max-width: 720px) {
-    .stats { grid-template-columns: repeat(2, 1fr); }
-    .topbar { gap: var(--s-2); }
-    .brand .name, .conn .txt { display: none; }
-    .conn { padding: 6px; }
-    .section-head .tools { margin-left: 0; width: 100%; }
-    .search { flex: 1; width: auto; }
+  @media (max-width: 1060px) {
+    .telemetry { grid-template-columns: repeat(2, 1fr); }
+    .metric { border-bottom: 1px solid var(--border); }
+    .metric:nth-child(2n) { border-right: 0; }
+    .metric:last-child { grid-column: 1 / -1; border-bottom: 0; border-right: 0; }
+    .policy-grid { grid-template-columns: 1fr; }
+    .sim-panel { position: static; }
+  }
+  @media (max-width: 820px) {
+    body { overflow: auto; }
+    .shell { grid-template-columns: 1fr; height: auto; min-height: 100vh; width: 100%; }
+    .rail { display: none; }
+    .workspace { height: auto; min-height: 100vh; }
+    .mobile-bar { display: flex; position: sticky; top: 0; z-index: 25; }
+    .topbar { padding: 0 14px; height: 46px; }
+    .view { padding: 14px 14px 48px; overflow: visible; }
+    .search { width: 100%; }
+    .search-wrap { flex: 1; min-width: 160px; }
+    .search-wrap .kbd { display: none; }
     th.c-flags, td.c-flags, th.dur, td.dur { display: none; }
-    table { table-layout: fixed; }
-    td, th { padding: 9px var(--s-2); }
-    td.mono, td.why { word-break: break-word; }
+    .pair { grid-template-columns: 1fr; }
+    .argrow { grid-template-columns: 1fr; }
     .steps li span.lbl { display: none; }
     .steps li.current span.lbl { display: inline; }
-    .hint { display: none; }
-    .actions { display: grid; grid-template-columns: 1fr 1fr; }
-    .actions .grow, .actions .divider { display: none; }
-    .actions .btn { width: 100%; justify-content: center; }
-    .pair { grid-template-columns: 1fr; }
-    .field { min-height: 40px; }
-    .icon-btn { width: 40px; height: 40px; }
-    .rule-head { flex-wrap: wrap; }
-    .rule-tools { width: 100%; justify-content: flex-end; }
-    .argrow { grid-template-columns: 1fr; }
-    .argrow .icon-btn { justify-self: end; }
-    .rule .btn, #simple .btn { min-height: 40px; }
-    select.pillsel { min-height: 40px; }
+    .editor-foot .hint { display: none; }
+    .rule-sum { white-space: normal; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
@@ -381,106 +1394,267 @@ export const DASHBOARD_HTML = `<!doctype html>
 </style>
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6l-8-3z" fill="currentColor" fill-opacity=".14"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
-    <span class="name">nodgate</span>
-  </div>
-  <div class="seg" role="tablist" aria-label="Sections">
-    <button role="tab" id="tab-live" aria-selected="true" aria-controls="live">Live <span class="badge-count" id="live-badge" hidden>0</span></button>
-    <button role="tab" id="tab-policy" aria-selected="false" aria-controls="policy">Policy</button>
-  </div>
-  <div class="right">
-    <span class="conn" id="conn" role="status"><span class="dot"></span><span class="txt" id="conn-txt">Connecting&hellip;</span></span>
-    <button class="icon-btn" id="theme" title="Toggle theme" aria-label="Toggle theme"></button>
-  </div>
-</header>
+<div class="shell">
+  <!-- left navigation rail -->
+  <aside class="rail" aria-label="Navigation">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3.5 5.5A1.5 1.5 0 0 1 5 4h4.5v4.5L6 12l3.5 3.5V20H5a1.5 1.5 0 0 1-1.5-1.5v-13z"/><path d="M20.5 5.5A1.5 1.5 0 0 0 19 4h-4.5v4.5L18 12l-3.5 3.5V20H19a1.5 1.5 0 0 0 1.5-1.5v-13z"/><path d="M12 8.7 15.3 12 12 15.3 8.7 12Z"/></svg>
+      </span>
+      <span>nodgate</span>
+      <span class="brand-tag">local</span>
+    </div>
 
-<div id="banner" role="alert" hidden>
-  <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-  <span class="msg" id="banner-msg"></span>
-  <button id="banner-x" title="Dismiss" aria-label="Dismiss warning"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <div class="nav-group">Workspace</div>
+    <nav class="nav" role="tablist" aria-label="Sections">
+      <button class="nav-btn" role="tab" id="tab-live" aria-selected="true" aria-controls="live">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 7-6-14-3 7H2"/></svg>
+        <span class="label">Live</span>
+        <span class="badge-count" id="live-badge" hidden>0</span>
+        <span class="kbd-hint">1</span>
+      </button>
+      <button class="nav-btn" role="tab" id="tab-activity" aria-selected="false" aria-controls="activity">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span class="label">Activity</span>
+        <span class="kbd-hint">2</span>
+      </button>
+      <button class="nav-btn" role="tab" id="tab-policy" aria-selected="false" aria-controls="policy">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6l-8-3z"/></svg>
+        <span class="label">Policy</span>
+        <span class="kbd-hint">3</span>
+      </button>
+      <button class="nav-btn" role="tab" id="tab-servers" aria-selected="false" aria-controls="servers">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg>
+        <span class="label">Servers</span>
+        <span class="badge-alert" id="servers-alert-dot" hidden title="Open tool alerts"></span>
+        <span class="kbd-hint">4</span>
+      </button>
+    </nav>
+
+    <div class="rail-foot">
+      <div class="conn" id="conn" role="status">
+        <span class="dot"></span>
+        <span id="conn-txt">Connecting&hellip;</span>
+      </div>
+      <div class="rail-meta">
+        <button type="button" class="rail-action grow" id="btn-shortcuts" aria-label="Keyboard shortcuts">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>
+          <span>Shortcuts</span>
+          <span class="kbd" style="margin-left:auto">?</span>
+        </button>
+        <button type="button" class="rail-action" id="theme" title="Toggle theme" aria-label="Toggle theme"></button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- main workspace -->
+  <div class="workspace">
+    <!-- compact top bar for narrow/mobile viewports -->
+    <header class="mobile-bar">
+      <span class="brand-mark" aria-hidden="true" style="width:22px;height:22px">
+        <svg viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M3.5 5.5A1.5 1.5 0 0 1 5 4h4.5v4.5L6 12l3.5 3.5V20H5a1.5 1.5 0 0 1-1.5-1.5v-13z"/><path d="M20.5 5.5A1.5 1.5 0 0 0 19 4h-4.5v4.5L18 12l-3.5 3.5V20H19a1.5 1.5 0 0 0 1.5-1.5v-13z"/><path d="M12 8.7 15.3 12 12 15.3 8.7 12Z"/></svg>
+      </span>
+      <div class="seg" id="mobile-nav" role="group" aria-label="Sections">
+        <button type="button" data-tab="live" aria-pressed="true">Live</button>
+        <button type="button" data-tab="activity" aria-pressed="false">Log</button>
+        <button type="button" data-tab="policy" aria-pressed="false">Policy</button>
+        <button type="button" data-tab="servers" aria-pressed="false">Servers</button>
+      </div>
+      <button type="button" class="icon-btn" id="theme-mobile" aria-label="Toggle theme" style="margin-left:auto"></button>
+    </header>
+
+    <div class="topbar">
+      <h1 class="topbar-title" id="page-title">Live</h1>
+      <span class="topbar-sub" id="page-sub"></span>
+      <div class="topbar-right">
+        <span class="sync-pill" id="last-sync"></span>
+        <button type="button" class="btn sm ghost" id="btn-refresh" title="Refresh data">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><path d="M21 12a9 9 0 1 1-2.6-6.3L21 8"/><path d="M21 3v5h-5"/></svg>
+          Refresh
+        </button>
+      </div>
+    </div>
+
+    <div id="banner" role="alert" hidden>
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+      <span class="msg" id="banner-msg"></span>
+      <button type="button" id="banner-x" title="Dismiss" aria-label="Dismiss warning"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+
+    <!-- VIEW 1: LIVE (Telemetry + Alerts + Approvals + Suggestions + Recent Activity) -->
+    <main class="view" id="live" role="tabpanel" aria-labelledby="tab-live">
+      <div class="view-inner">
+        <div class="telemetry" id="telemetry"></div>
+
+        <section class="section" id="tool-alerts-section" hidden>
+          <div class="section-head">
+            <h2 class="section-title">Tool alerts <span class="count" id="tool-alerts-count"></span></h2>
+          </div>
+          <p class="section-help">A server is offering a tool whose description looks like hidden instructions, or changed since you pinned it.</p>
+          <div id="tool-alerts" class="stack"></div>
+        </section>
+
+        <section class="section">
+          <div class="section-head">
+            <h2 class="section-title">Pending approvals <span class="count" id="pending-count"></span></h2>
+            <div class="section-tools">
+              <span class="help-inline" id="pending-hints" hidden><span class="kbd">j</span> <span class="kbd">k</span> select &middot; <span class="kbd">a</span> approve &middot; <span class="kbd">d</span> deny</span>
+            </div>
+          </div>
+          <div id="pending" class="stack"></div>
+        </section>
+
+        <section class="section" id="suggest-section" hidden>
+          <div class="section-head">
+            <h2 class="section-title">Suggested rules <span class="count" id="suggest-count"></span></h2>
+          </div>
+          <p class="section-help">Derived from repeated decisions and replayed against your history. None reverse a past answer.</p>
+          <div id="suggest" class="stack"></div>
+        </section>
+
+        <section class="section">
+          <div class="section-head">
+            <h2 class="section-title">Recent activity</h2>
+            <div class="section-tools">
+              <button type="button" class="btn sm ghost" id="btn-view-all">View full log &rarr;</button>
+            </div>
+          </div>
+          <div class="card table-wrap">
+            <table class="audit-tbl">
+              <thead><tr>
+                <th>Time</th><th>Server / Tool</th><th>Decision</th><th>Why</th><th class="c-flags">Flags</th><th class="dur">Duration</th>
+              </tr></thead>
+              <tbody id="audit-recent"></tbody>
+            </table>
+            <div id="audit-recent-empty"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- VIEW 2: ACTIVITY (Full forensic audit log) -->
+    <main class="view" id="activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
+      <div class="view-wide">
+        <div class="section-head">
+          <div class="seg" id="decision" role="group" aria-label="Filter by decision">
+            <button type="button" data-v="" aria-pressed="true">All</button>
+            <button type="button" data-v="allow" aria-pressed="false">Allowed</button>
+            <button type="button" data-v="deny" aria-pressed="false">Denied</button>
+          </div>
+          <select class="field" id="server-filter" aria-label="Filter by server" style="min-width:140px">
+            <option value="">All servers</option>
+          </select>
+          <div class="search-wrap">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input class="search" id="search" type="search" placeholder="Search server, tool, reason&hellip;" aria-label="Search activity" autocomplete="off">
+            <span class="kbd">/</span>
+          </div>
+          <div class="section-tools">
+            <span class="help-inline num" id="audit-count"></span>
+          </div>
+        </div>
+
+        <div class="card table-wrap">
+          <table class="audit-tbl">
+            <thead><tr>
+              <th>Time</th><th>Server / Tool</th><th>Decision</th><th>Why</th><th class="c-flags">Flags</th><th class="dur">Duration</th>
+            </tr></thead>
+            <tbody id="audit"></tbody>
+          </table>
+          <div id="audit-empty"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- VIEW 3: POLICY (Precedence ladder + YAML + Simulation rail) -->
+    <main class="view" id="policy" role="tabpanel" aria-labelledby="tab-policy" hidden>
+      <div class="view-inner" style="gap:16px">
+        <div class="policy-intro">
+          <p>Edit your rules, preview what would have changed against your recorded history, then apply. Nothing is saved until you click Apply.</p>
+          <ol class="steps" id="steps" aria-label="Progress">
+            <li data-step="1"><span class="n">1</span><span class="lbl">Edit</span></li>
+            <li data-step="2"><span class="n">2</span><span class="lbl">Preview</span></li>
+            <li data-step="3"><span class="n">3</span><span class="lbl">Apply</span></li>
+          </ol>
+        </div>
+
+        <div id="pmsg" aria-live="polite"></div>
+
+        <div class="policy-grid">
+          <div class="card editor-card">
+            <div class="editor-bar">
+              <div class="seg" id="mode" role="group" aria-label="Editor mode">
+                <button type="button" data-v="simple" aria-pressed="true">Simple</button>
+                <button type="button" data-v="yaml" aria-pressed="false">YAML</button>
+              </div>
+              <span class="editor-file" id="fname" hidden>nodgate.yaml</span>
+              <span class="unsaved" id="unsaved" hidden>Unsaved edits</span>
+            </div>
+            <div id="simple"></div>
+            <textarea id="yaml" spellcheck="false" aria-label="Policy YAML" hidden></textarea>
+            <div class="editor-foot">
+              <button type="button" class="btn primary" id="preview">Preview changes</button>
+              <button type="button" class="btn success" id="apply" disabled>Apply</button>
+              <button type="button" class="btn ghost" id="reload">Reload from file</button>
+              <span class="hint">Ctrl/Cmd + Enter to preview</span>
+            </div>
+          </div>
+
+          <div class="card sim-panel" id="presult"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- VIEW 4: SERVERS (Synthesized catalog & telemetry) -->
+    <main class="view" id="servers" role="tabpanel" aria-labelledby="tab-servers" hidden>
+      <div class="view-inner" style="gap:14px">
+        <div class="section-head">
+          <span class="section-help" id="servers-summary" style="margin:0">Discovered MCP servers and tool call breakdown.</span>
+        </div>
+        <div class="servers-grid" id="servers-grid"></div>
+      </div>
+    </main>
+  </div>
 </div>
 
-<main id="live" role="tabpanel" aria-labelledby="tab-live">
-  <div class="stats" id="stats"></div>
-
-  <section class="section" id="tool-alerts-section" hidden>
-    <div class="section-head"><h2>Tool alerts<span class="count" id="tool-alerts-count"></span></h2></div>
-    <p class="help" style="margin-bottom:var(--s-3)">A server is offering a tool whose description looks like hidden instructions, or has changed since you first used it. Read it, then trust it only if it looks right.</p>
-    <div id="tool-alerts" class="pending-list"></div>
-  </section>
-
-  <section class="section">
-    <div class="section-head"><h2>Pending approvals<span class="count" id="pending-count"></span></h2></div>
-    <div id="pending" class="pending-list"></div>
-  </section>
-
-  <section class="section" id="suggest-section" hidden>
-    <div class="section-head"><h2>Suggested rules<span class="count" id="suggest-count"></span></h2></div>
-    <p class="help" style="margin-bottom:var(--s-3)">You keep giving the same answer for these tools. Each rule was replayed against your history and reverses none of your past answers.</p>
-    <div id="suggest" class="pending-list"></div>
-  </section>
-
-  <section class="section">
-    <div class="section-head">
-      <h2>Activity</h2>
-      <div class="tools">
-        <div class="seg" id="decision" role="group" aria-label="Filter by decision">
-          <button type="button" data-v="" aria-pressed="true">All</button>
-          <button type="button" data-v="allow" aria-pressed="false">Allowed</button>
-          <button type="button" data-v="deny" aria-pressed="false">Denied</button>
-        </div>
-        <input class="search" id="search" type="search" placeholder="Search server, tool, reason&hellip;" aria-label="Search activity" autocomplete="off">
-      </div>
+<!-- slide-over inspector drawer -->
+<div class="drawer-backdrop" id="drawer-backdrop"></div>
+<aside class="drawer" id="drawer" aria-label="Call inspector" aria-hidden="true">
+  <div class="drawer-head">
+    <div style="flex:1;min-width:0">
+      <h2 class="drawer-title" id="drawer-title"></h2>
+      <div class="drawer-sub" id="drawer-sub"></div>
     </div>
-    <div class="card table-card">
-      <table>
-        <thead><tr>
-          <th>Time</th><th>Server / Tool</th><th>Decision</th><th>Why</th><th class="c-flags">Flags</th><th class="dur">Duration</th>
-        </tr></thead>
-        <tbody id="audit"></tbody>
-      </table>
-      <div id="audit-empty"></div>
-    </div>
-  </section>
-</main>
-
-<main id="policy" role="tabpanel" aria-labelledby="tab-policy" hidden>
-  <div class="policy-head">
-    <div>
-      <h2>Policy</h2>
-      <p class="help">Edit your rules, preview what would have changed against your recorded history, then apply. Nothing is saved until you click Apply.</p>
-    </div>
-    <ol class="steps" id="steps" aria-label="Progress">
-      <li data-step="1"><span class="n">1</span><span class="lbl">Edit</span></li>
-      <li data-step="2"><span class="n">2</span><span class="lbl">Preview</span></li>
-      <li data-step="3"><span class="n">3</span><span class="lbl">Apply</span></li>
-    </ol>
+    <button type="button" class="icon-btn bordered" id="drawer-close" aria-label="Close inspector" title="Close (Esc)">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
   </div>
-  <div id="pmsg" aria-live="polite"></div>
-  <div class="policy-grid">
-    <div class="card editor">
-      <div class="editor-bar">
-        <div class="seg" id="mode" role="group" aria-label="Editor mode">
-          <button type="button" data-v="simple" aria-pressed="true">Simple</button>
-          <button type="button" data-v="yaml" aria-pressed="false">YAML</button>
-        </div>
-        <span class="name" id="fname" hidden>nodgate.yaml</span>
-        <span class="unsaved" id="unsaved" hidden>Unsaved edits</span>
-      </div>
-      <div id="simple"></div>
-      <textarea id="yaml" spellcheck="false" aria-label="Policy YAML" hidden></textarea>
-      <div class="editor-foot">
-        <button class="btn primary" id="preview">Preview changes</button>
-        <button class="btn success" id="apply" disabled>Apply</button>
-        <button class="btn ghost" id="reload">Reload from file</button>
-        <span class="hint">Ctrl/Cmd + Enter to preview</span>
-      </div>
+  <div class="drawer-body" id="drawer-body"></div>
+  <div class="drawer-foot" id="drawer-foot"></div>
+</aside>
+
+<!-- keyboard shortcuts modal -->
+<div class="modal-backdrop" id="kbd-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="kbd-title">
+    <div class="modal-head">
+      <h3 id="kbd-title">Keyboard shortcuts</h3>
+      <button type="button" class="icon-btn" id="kbd-close" aria-label="Close">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
-    <div class="card results" id="presult"></div>
+    <div class="klist">
+      <div class="krow"><span>Switch views</span><span class="keys"><span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span><span class="kbd">4</span></span></div>
+      <div class="krow"><span>Focus activity search</span><span class="keys"><span class="kbd">/</span></span></div>
+      <div class="krow"><span>Move selection down / up</span><span class="keys"><span class="kbd">j</span><span class="kbd">k</span></span></div>
+      <div class="krow"><span>Approve selected pending call</span><span class="keys"><span class="kbd">a</span></span></div>
+      <div class="krow"><span>Deny selected pending call</span><span class="keys"><span class="kbd">d</span></span></div>
+      <div class="krow"><span>Inspect selected activity row</span><span class="keys"><span class="kbd">Enter</span></span></div>
+      <div class="krow"><span>Preview policy changes</span><span class="keys"><span class="kbd">Ctrl</span><span class="kbd">Enter</span></span></div>
+      <div class="krow"><span>Close drawer or dialog</span><span class="keys"><span class="kbd">Esc</span></span></div>
+      <div class="krow"><span>Toggle shortcuts overlay</span><span class="keys"><span class="kbd">?</span></span></div>
+    </div>
   </div>
-</main>
+</div>
 
 <div id="toasts" aria-live="polite"></div>
 
@@ -493,7 +1667,6 @@ function esc(s) {
   ));
 }
 
-// ---- icons (inline SVG, static markup only) ----
 const ICONS = {
   check: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
   alert: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>',
@@ -501,12 +1674,16 @@ const ICONS = {
   search: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   play: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16l14-8z"/></svg>',
   sun: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  moon: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
   up: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>',
   down: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
   copy: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
   trash: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>',
   x: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
-  moon: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  grip: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg>',
+  chevRight: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><path d="m9 18 6-6-6-6"/></svg>',
+  chevDown: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><path d="m6 9 6 6 6-6"/></svg>',
+  server: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg>',
 };
 
 // ---- theme ----
@@ -516,7 +1693,9 @@ function effectiveTheme() {
   return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 function paintThemeIcon() {
-  $("theme").innerHTML = effectiveTheme() === "light" ? ICONS.moon : ICONS.sun;
+  const icon = effectiveTheme() === "light" ? ICONS.moon : ICONS.sun;
+  $("theme").innerHTML = icon;
+  $("theme-mobile").innerHTML = icon;
 }
 function setTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
@@ -531,6 +1710,7 @@ function setTheme(t) {
   paintThemeIcon();
 })();
 $("theme").onclick = () => setTheme(effectiveTheme() === "light" ? "dark" : "light");
+$("theme-mobile").onclick = () => setTheme(effectiveTheme() === "light" ? "dark" : "light");
 
 // ---- helpers ----
 function decClass(d) { return d === "allow" ? "ok" : d === "deny" ? "bad" : "warn"; }
@@ -549,79 +1729,252 @@ function waitText(created) {
   return "waiting " + (s < 60 ? s + "s" : Math.floor(s / 60) + "m " + (s % 60) + "s");
 }
 
-function prettyJson(str) {
-  try { return JSON.stringify(JSON.parse(str), null, 2); } catch (e) { return String(str); }
+function prettyJson(s) {
+  try { return JSON.stringify(JSON.parse(s), null, 2); } catch (e) { return s == null ? "" : String(s); }
 }
 
-function chips(list) {
-  return list.length
-    ? '<span class="chips">' + list.map((f) => '<span class="chip">' + esc(f) + "</span>").join("") + "</span>"
-    : "";
+function flagKind(f) {
+  if (f.indexOf("secret:") === 0 || f.indexOf("path:") === 0) return "bad";
+  if (f.indexOf("injection:") === 0 || f.indexOf("tool:") === 0) return "warn";
+  return "";
 }
 
-function emptyState(icon, title, text, neutral) {
-  return '<div class="empty' + (neutral ? " neutral" : "") + '">' + ICONS[icon] +
-    '<div class="title">' + esc(title) + "</div><p>" + esc(text) + "</p></div>";
+function chips(flags) {
+  if (!flags || !flags.length) return '<span class="muted">&mdash;</span>';
+  return '<span class="chips">' + flags.map((f) => {
+    const k = flagKind(f);
+    return '<span class="chip' + (k ? " " + k : "") + '">' + esc(f) + "</span>";
+  }).join("") + "</span>";
+}
+
+function emptyState(icon, title, body, compact) {
+  return '<div class="empty' + (compact ? " compact" : "") + '">' + ICONS[icon] +
+    "<strong>" + esc(title) + "</strong><span>" + esc(body) + "</span></div>";
 }
 
 function toast(msg) {
-  const t = document.createElement("div");
-  t.className = "toast";
-  t.innerHTML = ICONS.check + "<span>" + esc(msg) + "</span>";
-  $("toasts").appendChild(t);
-  setTimeout(() => t.remove(), 4000);
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  $("toasts").appendChild(el);
+  setTimeout(() => el.remove(), 2600);
 }
 
-// ---- stat strip ----
-function tile(label, value, cls) {
-  return '<div class="card stat ' + cls + '"><div class="label">' + esc(label) +
-    '</div><div class="value">' + esc(value) + "</div></div>";
+function copyText(text, btn) {
+  const done = () => {
+    if (btn) {
+      const old = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(() => { btn.textContent = old; }, 1200);
+    }
+    toast("Copied to clipboard");
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => toast("Could not copy"));
+  } else {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { toast("Could not copy"); }
+    ta.remove();
+  }
 }
 
-function renderStats(rows, pendingCount) {
-  const allowed = rows.filter((r) => r.decision === "allow").length;
-  const denied = rows.filter((r) => r.decision === "deny").length;
-  $("stats").innerHTML =
-    tile("Total calls", rows.length, "info") + tile("Allowed", allowed, "ok") +
-    tile("Denied", denied, "bad") + tile("Pending approvals", pendingCount, "warn");
+// ---- state ----
+let currentTab = "live";
+let pendingList = [];
+let selectedPendingIdx = 0;
+let alertsList = [];
+let suggestionsList = [];
+let auditRows = [];
+let allAuditRows = [];
+let decisionFilter = "";
+let serverFilter = "";
+let searchText = "";
+let activeAuditId = null;
+let lastSyncTs = 0;
+let catalog = { servers: {} };
+
+// ---- navigation ----
+const TAB_META = {
+  live: { title: "Live", sub: "Approvals, alerts and recent tool calls" },
+  activity: { title: "Activity", sub: "Audit trail across all clients and servers" },
+  policy: { title: "Policy", sub: "First match wins" },
+  servers: { title: "Servers", sub: "Connected MCP inventory" },
+};
+
+function showTab(name) {
+  currentTab = name;
+  ["live", "activity", "policy", "servers"].forEach((t) => {
+    $(t).hidden = t !== name;
+    $("tab-" + t).setAttribute("aria-selected", String(t === name));
+  });
+  document.querySelectorAll("#mobile-nav button").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.getAttribute("data-tab") === name));
+  });
+  $("page-title").textContent = TAB_META[name].title;
+  $("page-sub").textContent = TAB_META[name].sub;
+  if (name === "policy" && !policyLoaded) loadPolicy();
+  if (name === "servers") renderServers();
+  if (name === "activity") renderAudit();
+}
+
+$("tab-live").onclick = () => showTab("live");
+$("tab-activity").onclick = () => showTab("activity");
+$("tab-policy").onclick = () => showTab("policy");
+$("tab-servers").onclick = () => showTab("servers");
+$("btn-view-all").onclick = () => showTab("activity");
+$("btn-refresh").onclick = () => refresh();
+$("mobile-nav").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-tab]");
+  if (b) showTab(b.getAttribute("data-tab"));
+});
+
+// ---- telemetry & pure-SVG sparkline ----
+function sparklineSvg(rows) {
+  const buckets = new Array(16).fill(0);
+  const now = Date.now();
+  const windowMs = 60 * 60 * 1000; // last hour in ~3.75m buckets, else spread across span
+  let oldest = now - windowMs;
+  if (rows.length > 0) {
+    const minTs = rows.reduce((m, r) => (r.ts < m ? r.ts : m), rows[0].ts);
+    if (minTs < oldest) oldest = minTs;
+  }
+  const span = Math.max(60000, now - oldest);
+  rows.forEach((r) => {
+    const ratio = (r.ts - oldest) / span;
+    const idx = Math.max(0, Math.min(buckets.length - 1, Math.floor(ratio * buckets.length)));
+    buckets[idx]++;
+  });
+  const max = Math.max(1, Math.max.apply(null, buckets));
+  const w = 180;
+  const h = 30;
+  const bw = 7;
+  const gap = (w - bw * buckets.length) / (buckets.length - 1);
+  let rects = "";
+  buckets.forEach((n, i) => {
+    const bh = n === 0 ? 2 : Math.max(4, Math.round((n / max) * (h - 2)));
+    const x = (i * (bw + gap)).toFixed(1);
+    const y = h - bh;
+    const fill = n === 0 ? "var(--border-strong)" : "var(--text)";
+    const op = n === 0 ? "0.45" : String((0.35 + 0.65 * (n / max)).toFixed(2));
+    rects += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="1.5" fill="' + fill + '" fill-opacity="' + op + '"><title>' + n + " calls</title></rect>";
+  });
+  const peak = Math.max.apply(null, buckets);
+  const label = span <= 3600000 ? "last 1h" : Math.round(span / 3600000) + "h span";
+  return {
+    svg: '<svg class="spark-svg" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" aria-hidden="true">' + rects + "</svg>",
+    meta: "peak " + peak + "/bucket &middot; " + label,
+  };
+}
+
+function ratioBar(ok, bad, warn) {
+  const sum = ok + bad + warn;
+  if (sum === 0) return '<div class="ratio-bar"><div class="seg-info" style="width:100%"></div></div>';
+  return '<div class="ratio-bar">' +
+    (ok ? '<div class="seg-ok" style="width:' + ((ok / sum) * 100).toFixed(1) + '%"></div>' : "") +
+    (bad ? '<div class="seg-bad" style="width:' + ((bad / sum) * 100).toFixed(1) + '%"></div>' : "") +
+    (warn ? '<div class="seg-warn" style="width:' + ((warn / sum) * 100).toFixed(1) + '%"></div>' : "") +
+    "</div>";
+}
+
+function renderTelemetry(all, pendingCount) {
+  const total = all.length;
+  const allowed = all.filter((r) => r.decision === "allow").length;
+  const denied = all.filter((r) => r.decision === "deny").length;
+  const asked = total - allowed - denied;
+  const pct = (n) => (total ? Math.round((n / total) * 100) + "%" : "0%");
+  const spark = sparklineSvg(all);
+  const srvs = new Set(all.map((r) => r.server).filter((s) => s !== "unknown"));
+  Object.keys(catalog.servers).forEach((s) => srvs.add(s));
+
+  $("telemetry").innerHTML =
+    '<div class="metric">' +
+      '<div class="metric-k"><span class="dot info"></span>Total calls</div>' +
+      '<div class="metric-v">' + esc(total) + "</div>" +
+      ratioBar(allowed, denied, asked) +
+    "</div>" +
+    '<div class="metric">' +
+      '<div class="metric-k"><span class="dot ok"></span>Allowed</div>' +
+      '<div class="metric-v">' + esc(allowed) + "</div>" +
+      '<div class="metric-s">' + esc(pct(allowed)) + " of calls</div>" +
+    "</div>" +
+    '<div class="metric">' +
+      '<div class="metric-k"><span class="dot bad"></span>Denied</div>' +
+      '<div class="metric-v">' + esc(denied) + "</div>" +
+      '<div class="metric-s">' + esc(pct(denied)) + " blocked</div>" +
+    "</div>" +
+    '<div class="metric">' +
+      '<div class="metric-k"><span class="dot warn"></span>Waiting</div>' +
+      '<div class="metric-v" style="' + (pendingCount ? "color:var(--warn)" : "") + '">' + esc(pendingCount) + "</div>" +
+      '<div class="metric-s">' + esc(srvs.size) + (srvs.size === 1 ? " server" : " servers") + "</div>" +
+    "</div>" +
+    '<div class="metric">' +
+      '<div class="metric-k">Traffic profile</div>' +
+      spark.svg +
+      '<div class="metric-s">' + spark.meta + "</div>" +
+    "</div>";
 }
 
 // ---- pending approvals ----
 async function act(id, action) {
-  await fetch("/api/pending/" + encodeURIComponent(id), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action }),
-  });
+  try {
+    const r = await fetch("/api/pending/" + encodeURIComponent(id), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: action }),
+    });
+    if (!r.ok) { toast("Approval already resolved or expired"); return; }
+    const label = {
+      approve: "Approved once",
+      deny: "Denied",
+      always_allow: "Added allow rule & approved",
+      always_deny: "Added block rule & denied",
+    }[action] || action;
+    toast(label);
+    if (action === "always_allow" || action === "always_deny") policyLoaded = false;
+  } catch (e) {
+    toast("Could not reach gateway");
+  }
   refresh();
 }
 
-function card(p) {
+function pendingCard(p, idx) {
   const phase = p.phase === "result" ? "flagged result" : "call";
+  const selected = idx === selectedPendingIdx ? " is-selected" : "";
+  const elapsed = Math.min(100, Math.round((Math.max(0, Date.now() - p.createdTs) / 120000) * 100));
   const flags = p.flags.length
     ? '<div title="' + esc(p.flags.join(", ")) + '">' + chips(p.flags) + "</div>"
     : "";
-  return '<article class="card pcard" data-id="' + esc(p.id) + '">' +
-    '<div class="pcard-head"><span class="pcard-title">' + esc(p.server) + " / " + esc(p.tool) + "</span>" +
-    '<span class="pill warn">' + esc(phase) + "</span>" +
-    '<span class="wait" data-created="' + esc(p.createdTs) + '">' + esc(waitText(p.createdTs)) + "</span></div>" +
+  const pretty = esc(JSON.stringify(p.args, null, 2));
+  return '<article class="card pcard pending-card' + selected + '" data-id="' + esc(p.id) + '" data-idx="' + idx + '">' +
+    '<div class="wait-track"><div class="wait-fill" data-created-bar="' + esc(p.createdTs) + '" style="width:' + elapsed + '%"></div></div>' +
+    '<div class="pcard-head">' +
+      '<span class="pcard-title">' + esc(p.server) + '<span class="slash">/</span>' + esc(p.tool) + "</span>" +
+      '<span class="pill warn">' + esc(phase) + "</span>" +
+      '<span class="wait" data-created="' + esc(p.createdTs) + '">' + esc(waitText(p.createdTs)) + "</span>" +
+    "</div>" +
     flags +
-    (p.why ? '<p class="help" style="margin-top:var(--s-2)">' + esc(p.why) + "</p>" : "") +
-    '<pre class="code">' + esc(JSON.stringify(p.args, null, 2)) + "</pre>" +
+    (p.why ? '<p class="pcard-why">' + esc(p.why) + "</p>" : "") +
+    '<div class="code-wrap"><pre class="code">' + pretty + '</pre><button type="button" class="copy-btn" data-copy-pending="' + idx + '">Copy</button></div>' +
     '<div class="actions">' +
-    '<button class="btn success" data-act="approve">Approve</button>' +
-    '<button class="btn danger-outline" data-act="deny">Deny</button>' +
-    '<span class="grow"></span><span class="divider"></span>' +
-    '<button class="btn ghost" data-act="always_allow">Always allow</button>' +
-    '<button class="btn ghost" data-act="always_deny">Always deny</button>' +
+      '<button type="button" class="btn success" data-act="approve">Approve</button>' +
+      '<button type="button" class="btn danger-outline" data-act="deny">Deny</button>' +
+      '<span class="grow"></span><span class="sep-v"></span>' +
+      '<button type="button" class="btn ghost" data-act="always_allow">Always allow</button>' +
+      '<button type="button" class="btn ghost" data-act="always_deny">Always deny</button>' +
     "</div></article>";
 }
 
 function renderPending(pending) {
+  pendingList = pending;
+  if (selectedPendingIdx >= pending.length) selectedPendingIdx = Math.max(0, pending.length - 1);
   $("pending").innerHTML = pending.length
-    ? pending.map(card).join("")
-    : '<div class="card">' + emptyState("check", "No approvals waiting.", "New requests appear here instantly.") + "</div>";
+    ? pending.map(pendingCard).join("")
+    : '<div class="card">' + emptyState("check", "Queue is clear", "Calls that require your approval appear here live.", true) + "</div>";
   $("pending-count").textContent = pending.length ? "(" + pending.length + ")" : "";
+  $("pending-hints").hidden = pending.length === 0;
   const badge = $("live-badge");
   badge.textContent = pending.length;
   badge.hidden = pending.length === 0;
@@ -629,29 +1982,46 @@ function renderPending(pending) {
 }
 
 $("pending").addEventListener("click", (ev) => {
+  const cp = ev.target.closest("button[data-copy-pending]");
+  if (cp) {
+    const p = pendingList[Number(cp.getAttribute("data-copy-pending"))];
+    if (p) copyText(JSON.stringify(p.args, null, 2), cp);
+    return;
+  }
   const btn = ev.target.closest("button[data-act]");
-  if (!btn) return;
+  if (!btn) {
+    const card = ev.target.closest(".pending-card");
+    if (card) {
+      selectedPendingIdx = Number(card.getAttribute("data-idx"));
+      renderPending(pendingList);
+    }
+    return;
+  }
   const c = btn.closest(".pcard");
   if (c) act(c.getAttribute("data-id"), btn.getAttribute("data-act"));
 });
 
-// ---- tool alerts (a tool definition looks poisoned, or changed since it was trusted) ----
+// ---- tool alerts ----
 function alertCard(a) {
-  const what = a.kind === "changed" ? "changed since you trusted it" : "suspicious description";
-  const state = a.blocked ? "Hidden from the agent until you trust it." : "Still visible to the agent.";
-  return '<article class="card pcard" data-server="' + esc(a.server) + '" data-tool="' + esc(a.tool) + '">' +
-    '<div class="pcard-head"><span class="pcard-title">' + esc(a.server) + " / " + esc(a.tool) + "</span>" +
-    '<span class="pill ' + (a.blocked ? "bad" : "warn") + '">' + esc(what) + "</span></div>" +
+  const what = a.kind === "changed" ? "changed since pinned" : "suspicious definition";
+  const state = a.blocked ? "Hidden from the agent until you trust it." : "Still visible to the agent (warn mode).";
+  return '<article class="card pcard alert-card" data-server="' + esc(a.server) + '" data-tool="' + esc(a.tool) + '">' +
+    '<div class="pcard-head">' +
+      '<span class="pcard-title">' + esc(a.server) + '<span class="slash">/</span>' + esc(a.tool) + "</span>" +
+      '<span class="pill ' + (a.blocked ? "bad" : "warn") + '">' + esc(what) + "</span>" +
+    "</div>" +
     (a.flags.length ? "<div>" + chips(a.flags) + "</div>" : "") +
     '<pre class="code">' + esc(a.description || "(no description)") + "</pre>" +
-    '<div class="actions"><span class="help">' + esc(state) + '</span><span class="grow"></span>' +
-    '<button class="btn ghost" data-trust="1">Trust this version</button></div></article>';
+    '<div class="actions"><span class="help-inline">' + esc(state) + '</span><span class="grow"></span>' +
+    '<button type="button" class="btn danger-outline" data-trust="1">Trust this version</button></div></article>';
 }
 
 function renderToolAlerts(alerts) {
+  alertsList = alerts;
   $("tool-alerts-section").hidden = alerts.length === 0;
   $("tool-alerts").innerHTML = alerts.map(alertCard).join("");
   $("tool-alerts-count").textContent = alerts.length ? "(" + alerts.length + ")" : "";
+  $("servers-alert-dot").hidden = alerts.length === 0;
 }
 
 $("tool-alerts").addEventListener("click", async (ev) => {
@@ -663,25 +2033,29 @@ $("tool-alerts").addEventListener("click", async (ev) => {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ server: c.getAttribute("data-server"), tool: c.getAttribute("data-tool") }),
   });
+  toast("Trusted tool version");
   refresh();
 });
 
-// ---- suggested rules (the same answer given several times for one tool) ----
+// ---- suggested rules ----
 let dismissed = [];
 try { dismissed = JSON.parse(localStorage.getItem("nodgate-dismissed") || "[]"); } catch (e) { /* storage unavailable */ }
 
 function suggestCard(s) {
   const saves = "Would have saved " + s.saves + (s.saves === 1 ? " approval." : " approvals.");
-  return '<article class="card pcard" data-id="' + esc(s.id) + '">' +
-    '<div class="pcard-head"><span class="pcard-title">' + esc(s.rule.match.server) + " / " + esc(s.rule.match.tool) + "</span>" +
-    '<span class="pill ' + decClass(s.rule.action) + '">' + (s.rule.action === "allow" ? "allow" : "block") + "</span></div>" +
-    "<div>" + esc(s.text) + "</div>" +
-    '<div class="actions"><span class="help">' + esc(saves) + '</span><span class="grow"></span>' +
-    '<button class="btn ghost" data-sug="skip">Not now</button>' +
-    '<button class="btn primary" data-sug="add">Add rule</button></div></article>';
+  return '<article class="card pcard suggest-card" data-id="' + esc(s.id) + '">' +
+    '<div class="pcard-head">' +
+      '<span class="pcard-title">' + esc(s.rule.match.server) + '<span class="slash">/</span>' + esc(s.rule.match.tool) + "</span>" +
+      '<span class="pill ' + decClass(s.rule.action) + '">' + (s.rule.action === "allow" ? "allow" : "block") + "</span>" +
+    "</div>" +
+    '<p class="pcard-why">' + esc(s.text) + "</p>" +
+    '<div class="actions"><span class="help-inline">' + esc(saves) + '</span><span class="grow"></span>' +
+    '<button type="button" class="btn ghost" data-sug="skip">Not now</button>' +
+    '<button type="button" class="btn primary" data-sug="add">Add rule</button></div></article>';
 }
 
 function renderSuggestions(list) {
+  suggestionsList = list;
   const shown = list.filter((s) => dismissed.indexOf(s.id) === -1);
   $("suggest-section").hidden = shown.length === 0;
   $("suggest").innerHTML = shown.map(suggestCard).join("");
@@ -712,82 +2086,177 @@ function tickWaits() {
   document.querySelectorAll(".wait[data-created]").forEach((el) => {
     el.textContent = waitText(Number(el.getAttribute("data-created")));
   });
+  document.querySelectorAll(".wait-fill[data-created-bar]").forEach((el) => {
+    const pct = Math.min(100, Math.round((Math.max(0, Date.now() - Number(el.getAttribute("data-created-bar"))) / 120000) * 100));
+    el.style.width = pct + "%";
+  });
+  if (lastSyncTs) $("last-sync").textContent = "Updated " + ago(lastSyncTs);
 }
 setInterval(tickWaits, 1000);
 
-// ---- activity table ----
-let auditRows = [];
-let decisionFilter = "";
-let searchText = "";
-const expanded = new Set();
-
-function matchesSearch(r) {
+// ---- activity table + slide-over inspector ----
+function matchesAuditFilter(r) {
+  if (serverFilter && r.server !== serverFilter) return false;
   if (!searchText) return true;
   const hay = [r.server, r.tool, r.why || "", r.reason || "", r.flags.join(" ")].join(" ").toLowerCase();
   return hay.indexOf(searchText) !== -1;
 }
 
-function kv(k, v) {
-  return '<div><div class="k">' + esc(k) + '</div><div class="v">' + v + "</div></div>";
-}
-
-function detailRow(r) {
-  const items = [];
-  if (r.approvalActor != null) {
-    items.push(kv("Approval", esc(r.approvalActor) + (r.approvalMs != null ? " after " + esc(r.approvalMs) + " ms" : "")));
-  }
-  if (r.policyDecision != null) items.push(kv("Policy verdict", '<span class="pill ' + decClass(r.policyDecision) + '">' + esc(r.policyDecision) + "</span>"));
-  // The rule as it was when it decided; its position alone goes stale once rules are reordered.
-  if (r.ruleJson) items.push(kv("Rule", '<span class="mono">' + esc(r.ruleJson) + "</span>"));
-  else if (r.ruleIndex != null) items.push(kv("Rule", "#" + esc(r.ruleIndex)));
-  if (r.error) items.push(kv("Error", '<span style="color:var(--danger)">' + esc(r.error) + "</span>"));
-  return '<tr class="detail"><td colspan="6">' +
-    (items.length ? '<div class="kv">' + items.join("") + "</div>" : "") +
-    '<pre class="code">' + esc(prettyJson(r.argsJson)) + "</pre></td></tr>";
-}
-
 function auditRow(r) {
-  const open = expanded.has(r.id);
+  const active = r.id === activeAuditId ? " is-active" : "";
   const why = esc(r.why || r.reason || (r.ruleIndex != null ? "rule #" + r.ruleIndex : ""));
   const dur = r.durationMs == null ? "" : esc(r.durationMs) + " ms";
-  return '<tr class="row" tabindex="0" role="button" aria-expanded="' + open + '" data-id="' + esc(r.id) + '">' +
+  return '<tr class="row' + active + '" tabindex="0" role="button" data-id="' + esc(r.id) + '">' +
     '<td class="t" title="' + esc(new Date(r.ts).toLocaleString()) + '">' + esc(ago(r.ts)) + "</td>" +
-    '<td class="mono">' + esc(r.server) + ' <span class="sep">/</span> ' + esc(r.tool) + "</td>" +
+    '<td class="target"><span class="srv">' + esc(r.server) + '</span><span class="sep">/</span><span class="tl">' + esc(r.tool) + "</span></td>" +
     '<td><span class="pill ' + decClass(r.decision) + '">' + esc(r.decision) + "</span></td>" +
     '<td class="why">' + why + "</td>" +
     '<td class="c-flags" title="' + esc(r.flags.join(", ")) + '">' + chips(r.flags) + "</td>" +
-    '<td class="dur">' + dur + "</td></tr>" + (open ? detailRow(r) : "");
+    '<td class="dur">' + dur + "</td></tr>";
+}
+
+function updateServerFilterOptions() {
+  const names = new Set();
+  allAuditRows.forEach((r) => { if (r.server && r.server !== "unknown") names.add(r.server); });
+  Object.keys(catalog.servers).forEach((s) => names.add(s));
+  const sorted = Array.from(names).sort();
+  const sel = $("server-filter");
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All servers</option>' +
+    sorted.map((s) => '<option value="' + esc(s) + '"' + (s === cur ? " selected" : "") + ">" + esc(s) + "</option>").join("");
+}
+
+function filteredAuditRows() {
+  return auditRows.filter(matchesAuditFilter);
 }
 
 function renderAudit() {
-  const rows = auditRows.filter(matchesSearch);
+  const rows = filteredAuditRows();
   $("audit").innerHTML = rows.map(auditRow).join("");
+  $("audit-count").textContent = rows.length + (rows.length === 1 ? " call" : " calls");
   $("audit-empty").innerHTML = rows.length ? "" : (auditRows.length
-    ? emptyState("search", "No matching activity", "Try a different search or filter.", true)
-    : emptyState("inbox", "No activity yet", "Tool calls through nodgate will show up here.", true));
+    ? emptyState("search", "No matching activity", "Try clearing your search or server filter.", true)
+    : emptyState("inbox", "No activity yet", "Tool calls through nodgate will appear here.", true));
+
+  const recent = allAuditRows.slice(0, 12);
+  $("audit-recent").innerHTML = recent.map(auditRow).join("");
+  $("audit-recent-empty").innerHTML = recent.length ? "" :
+    emptyState("inbox", "No activity yet", "Tool calls through nodgate will appear here.", true);
 }
 
-function toggleRow(id) {
-  if (expanded.has(id)) expanded.delete(id); else expanded.add(id);
+function findAudit(id) {
+  return allAuditRows.find((r) => r.id === id) || auditRows.find((r) => r.id === id) || null;
+}
+
+function openInspector(id) {
+  const r = findAudit(id);
+  if (!r) return;
+  activeAuditId = id;
+  $("drawer-title").innerHTML = esc(r.server) + ' <span class="muted">/</span> ' + esc(r.tool);
+  $("drawer-sub").innerHTML =
+    '<span class="pill ' + decClass(r.decision) + '">' + esc(r.decision) + "</span>" +
+    "<span>" + esc(new Date(r.ts).toLocaleString()) + "</span>";
+
+  let html = "";
+  if (r.policyDecision != null) {
+    html += '<div><div class="drawer-sec-k">Decision pipeline</div>' +
+      '<div class="pipeline-strip">' +
+        '<span class="pipeline-step">Policy <span class="pill ' + decClass(r.policyDecision) + '">' + esc(r.policyDecision) + "</span></span>" +
+        '<span class="muted">&rarr;</span>' +
+        '<span class="pipeline-step">Final <span class="pill ' + decClass(r.decision) + '">' + esc(r.decision) + "</span></span>" +
+      "</div></div>";
+  }
+
+  const whyText = r.why || r.reason || (r.ruleIndex != null ? "Matched rule #" + r.ruleIndex : "No reason recorded");
+  html += '<div><div class="drawer-sec-k">Explanation</div><div style="font-size:12.5px;color:var(--text-2)">' + esc(whyText) + "</div></div>";
+
+  if (r.flags && r.flags.length) {
+    html += '<div><div class="drawer-sec-k">Flags</div>' + chips(r.flags) + "</div>";
+  }
+
+  if (r.error) {
+    html += '<div><div class="drawer-sec-k">Error</div><div class="callout err"><pre>' + esc(r.error) + "</pre></div></div>";
+  }
+
+  html += '<div><div class="drawer-sec-k">Arguments</div>' +
+    '<div class="code-wrap"><pre class="code" id="insp-args">' + esc(prettyJson(r.argsJson)) + '</pre>' +
+    '<button type="button" class="copy-btn" data-copy-target="args">Copy</button></div></div>';
+
+  if (r.ruleJson) {
+    html += '<div><div class="drawer-sec-k">Rule snapshot</div>' +
+      '<div class="code-wrap"><pre class="code" id="insp-rule">' + esc(prettyJson(r.ruleJson)) + '</pre>' +
+      '<button type="button" class="copy-btn" data-copy-target="rule">Copy</button></div></div>';
+  } else if (r.ruleIndex != null) {
+    html += '<div><div class="drawer-sec-k">Rule</div><span class="chip">rule #' + esc(r.ruleIndex + 1) + "</span></div>";
+  }
+
+  html += '<div><div class="drawer-sec-k">Metadata</div><div class="meta-grid">' +
+    '<div class="meta-cell"><span class="k">Duration</span><span class="v">' + esc(r.durationMs == null ? "—" : r.durationMs + " ms") + "</span></div>" +
+    '<div class="meta-cell"><span class="k">Forwarded</span><span class="v">' + (r.forwarded ? "yes" : "no") + "</span></div>" +
+    '<div class="meta-cell"><span class="k">Approval</span><span class="v">' + esc(r.approvalActor || "none") + (r.approvalMs != null ? " (" + esc(r.approvalMs) + " ms)" : "") + "</span></div>" +
+    '<div class="meta-cell"><span class="k">Result size</span><span class="v">' + esc(r.resultBytes == null ? "—" : r.resultBytes + " B") + "</span></div>" +
+    '<div class="meta-cell"><span class="k">Reason code</span><span class="v">' + esc(r.reason || "—") + "</span></div>" +
+    '<div class="meta-cell"><span class="k">Call ID</span><span class="v">' + esc(String(r.id).slice(0, 12)) + "</span></div>" +
+  "</div></div>";
+
+  $("drawer-body").innerHTML = html;
+  $("drawer-foot").innerHTML =
+    '<button type="button" class="btn sm" id="insp-filter-srv">Filter ' + esc(r.server) + "</button>" +
+    '<button type="button" class="btn sm ghost" id="insp-copy-json">Copy full JSON</button>' +
+    '<button type="button" class="btn sm ghost" id="insp-go-policy" style="margin-left:auto">Edit policy</button>';
+
+  $("insp-filter-srv").onclick = () => {
+    serverFilter = r.server;
+    $("server-filter").value = r.server;
+    showTab("activity");
+    renderAudit();
+  };
+  $("insp-copy-json").onclick = (ev) => copyText(JSON.stringify(r, null, 2), ev.currentTarget);
+  $("insp-go-policy").onclick = () => { closeInspector(); showTab("policy"); };
+
+  $("drawer").classList.add("open");
+  $("drawer").setAttribute("aria-hidden", "false");
+  $("drawer-backdrop").classList.add("open");
   renderAudit();
-  const tr = Array.prototype.find.call(document.querySelectorAll("tr.row"), (el) => el.getAttribute("data-id") === id);
-  if (tr) tr.focus();
 }
 
-$("audit").addEventListener("click", (ev) => {
-  const tr = ev.target.closest("tr.row");
-  if (tr) toggleRow(tr.getAttribute("data-id"));
+function closeInspector() {
+  activeAuditId = null;
+  $("drawer").classList.remove("open");
+  $("drawer").setAttribute("aria-hidden", "true");
+  $("drawer-backdrop").classList.remove("open");
+  renderAudit();
+}
+
+$("drawer-close").onclick = closeInspector;
+$("drawer-backdrop").onclick = closeInspector;
+$("drawer-body").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-copy-target]");
+  if (!b) return;
+  const r = findAudit(activeAuditId);
+  if (!r) return;
+  const which = b.getAttribute("data-copy-target");
+  copyText(prettyJson(which === "rule" ? r.ruleJson : r.argsJson), b);
 });
-$("audit").addEventListener("keydown", (ev) => {
-  if (ev.key !== "Enter" && ev.key !== " ") return;
-  const tr = ev.target.closest("tr.row");
-  if (!tr) return;
-  ev.preventDefault();
-  toggleRow(tr.getAttribute("data-id"));
-});
+
+function bindAuditTable(el) {
+  el.addEventListener("click", (ev) => {
+    const tr = ev.target.closest("tr.row");
+    if (tr) openInspector(tr.getAttribute("data-id"));
+  });
+  el.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    const tr = ev.target.closest("tr.row");
+    if (!tr) return;
+    ev.preventDefault();
+    openInspector(tr.getAttribute("data-id"));
+  });
+}
+bindAuditTable($("audit"));
+bindAuditTable($("audit-recent"));
 
 $("search").oninput = () => { searchText = $("search").value.trim().toLowerCase(); renderAudit(); };
-
+$("server-filter").onchange = () => { serverFilter = $("server-filter").value; renderAudit(); };
 $("decision").addEventListener("click", (ev) => {
   const b = ev.target.closest("button[data-v]");
   if (!b) return;
@@ -798,6 +2267,99 @@ $("decision").addEventListener("click", (ev) => {
   refresh();
 });
 
+// ---- servers view ----
+function renderServers() {
+  const stats = {};
+  const ensure = (s) => {
+    if (!stats[s]) stats[s] = { name: s, tools: new Set(), calls: 0, allow: 0, deny: 0, ask: 0, lastTs: 0, alerts: [] };
+    return stats[s];
+  };
+  Object.keys(catalog.servers).forEach((s) => {
+    const st = ensure(s);
+    catalog.servers[s].forEach((t) => st.tools.add(t));
+  });
+  allAuditRows.forEach((r) => {
+    if (!r.server || r.server === "unknown") return;
+    const st = ensure(r.server);
+    st.tools.add(r.tool);
+    st.calls++;
+    if (r.decision === "allow") st.allow++;
+    else if (r.decision === "deny") st.deny++;
+    else st.ask++;
+    if (r.ts > st.lastTs) st.lastTs = r.ts;
+  });
+  alertsList.forEach((a) => {
+    const st = ensure(a.server);
+    st.tools.add(a.tool);
+    st.alerts.push(a);
+  });
+
+  const list = Object.values(stats).sort((a, b) => (b.alerts.length - a.alerts.length) || (b.calls - a.calls) || a.name.localeCompare(b.name));
+  const totalTools = list.reduce((n, s) => n + s.tools.size, 0);
+  $("servers-summary").textContent = list.length + (list.length === 1 ? " server" : " servers") + " · " + totalTools + (totalTools === 1 ? " tool" : " tools") + " observed across catalog and audit history.";
+
+  if (list.length === 0) {
+    $("servers-grid").innerHTML = '<div class="card" style="grid-column:1/-1">' +
+      emptyState("server", "No servers discovered yet", "Servers appear here once nodgate loads their tools or records activity.") + "</div>";
+    return;
+  }
+
+  $("servers-grid").innerHTML = list.map((s) => {
+    const tools = Array.from(s.tools).sort();
+    const alertTools = new Set(s.alerts.map((a) => a.tool));
+    const badge = s.alerts.length
+      ? '<span class="pill bad">' + s.alerts.length + (s.alerts.length === 1 ? " alert" : " alerts") + "</span>"
+      : '<span class="pill ok">clean</span>';
+    return '<article class="card srv-card">' +
+      '<div class="srv-head"><span class="srv-name">' + esc(s.name) + "</span>" + badge + "</div>" +
+      '<div class="srv-meta"><span>' + tools.length + (tools.length === 1 ? " tool" : " tools") + "</span>" +
+        "<span>" + s.calls + (s.calls === 1 ? " call" : " calls") + "</span>" +
+        (s.lastTs ? "<span>" + esc(ago(s.lastTs)) + "</span>" : "") + "</div>" +
+      ratioBar(s.allow, s.deny, s.ask) +
+      '<div class="srv-tools">' +
+        tools.slice(0, 18).map((t) => '<span class="chip' + (alertTools.has(t) ? " bad" : "") + '">' + esc(t) + "</span>").join("") +
+        (tools.length > 18 ? '<span class="chip">+' + (tools.length - 18) + " more</span>" : "") +
+      "</div>" +
+      '<div class="srv-foot">' +
+        '<button type="button" class="btn sm" data-srv-log="' + esc(s.name) + '">View activity</button>' +
+        (s.alerts.length ? '<button type="button" class="btn sm danger-outline" data-srv-alert="1">Review alert</button>' : "") +
+        '<button type="button" class="btn sm ghost" data-srv-rule="' + esc(s.name) + '" style="margin-left:auto">Add rule</button>' +
+      "</div></article>";
+  }).join("");
+}
+
+$("servers-grid").addEventListener("click", (ev) => {
+  const logBtn = ev.target.closest("button[data-srv-log]");
+  if (logBtn) {
+    serverFilter = logBtn.getAttribute("data-srv-log");
+    $("server-filter").value = serverFilter;
+    showTab("activity");
+    renderAudit();
+    return;
+  }
+  if (ev.target.closest("button[data-srv-alert]")) {
+    showTab("live");
+    $("tool-alerts-section").scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+  const ruleBtn = ev.target.closest("button[data-srv-rule]");
+  if (ruleBtn) {
+    const srv = ruleBtn.getAttribute("data-srv-rule");
+    showTab("policy");
+    const add = () => {
+      if (mode !== "simple") return;
+      rules.policies.push({ match: { server: srv }, action: "approve" });
+      openRules.add(rules.policies.length - 1);
+      justApplied = false;
+      renderSimple();
+      syncApply();
+    };
+    if (policyLoaded) add();
+    else loadPolicy().then(add);
+  }
+});
+
+// ---- data refresh ----
 async function refresh() {
   try {
     const pending = await (await fetch("/api/pending")).json();
@@ -807,46 +2369,124 @@ async function refresh() {
     renderSuggestions(sug.ok ? await sug.json() : []);
     const q = decisionFilter ? "?decision=" + encodeURIComponent(decisionFilter) : "";
     auditRows = await (await fetch("/api/audit" + q)).json();
-    // stats describe everything, not just the filtered view
-    const all = decisionFilter ? await (await fetch("/api/audit")).json() : auditRows;
-    renderStats(all, pending.length);
+    allAuditRows = decisionFilter ? await (await fetch("/api/audit")).json() : auditRows;
+    lastSyncTs = Date.now();
+    $("last-sync").textContent = "Updated just now";
+    updateServerFilterOptions();
+    renderTelemetry(allAuditRows, pending.length);
     renderAudit();
-  } catch (e) { /* server briefly unreachable; the next poll retries */ }
+    if (currentTab === "servers") renderServers();
+  } catch (e) { /* gateway briefly unreachable; next poll retries */ }
 }
 
-// ---- warning banner (SSE "warning" events, e.g. a broken manual edit) ----
+// preload catalog silently for Servers view & server filter
+fetch("/api/policy").then((r) => (r.ok ? r.json() : null)).then((j) => {
+  if (j && j.catalog) {
+    catalog = j.catalog;
+    updateServerFilterOptions();
+    renderTelemetry(allAuditRows, pendingList.length);
+    if (currentTab === "servers") renderServers();
+  }
+}).catch(() => {});
+
+// ---- warning banner ----
 function warn(msg) {
   $("banner-msg").innerHTML = esc(msg);
   $("banner").hidden = false;
 }
 $("banner-x").onclick = () => { $("banner").hidden = true; };
 
-// ---- tabs ----
-let policyLoaded = false;
-function showTab(name) {
-  $("live").hidden = name !== "live";
-  $("policy").hidden = name !== "policy";
-  $("tab-live").setAttribute("aria-selected", String(name === "live"));
-  $("tab-policy").setAttribute("aria-selected", String(name === "policy"));
-  if (name === "policy" && !policyLoaded) loadPolicy();
+// ---- keyboard shortcuts modal & global hotkeys ----
+function setKbdModal(open) { $("kbd-modal").hidden = !open; }
+$("btn-shortcuts").onclick = () => setKbdModal(true);
+$("kbd-close").onclick = () => setKbdModal(false);
+$("kbd-modal").addEventListener("click", (ev) => {
+  if (ev.target === $("kbd-modal")) setKbdModal(false);
+});
+
+function isTypingTarget(el) {
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
 }
-$("tab-live").onclick = () => showTab("live");
-$("tab-policy").onclick = () => showTab("policy");
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") {
+    if (!$("kbd-modal").hidden) { setKbdModal(false); return; }
+    if ($("drawer").classList.contains("open")) { closeInspector(); return; }
+    document.querySelectorAll("details.menu[open]").forEach((d) => { d.open = false; });
+    return;
+  }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (isTypingTarget(document.activeElement)) return;
+
+  if (ev.key === "?") { ev.preventDefault(); setKbdModal($("kbd-modal").hidden); return; }
+  if (ev.key === "1") { showTab("live"); return; }
+  if (ev.key === "2") { showTab("activity"); return; }
+  if (ev.key === "3") { showTab("policy"); return; }
+  if (ev.key === "4") { showTab("servers"); return; }
+  if (ev.key === "/") {
+    ev.preventDefault();
+    showTab("activity");
+    $("search").focus();
+    return;
+  }
+
+  if (currentTab === "live" && pendingList.length > 0) {
+    if (ev.key === "j") {
+      selectedPendingIdx = Math.min(pendingList.length - 1, selectedPendingIdx + 1);
+      renderPending(pendingList);
+      return;
+    }
+    if (ev.key === "k") {
+      selectedPendingIdx = Math.max(0, selectedPendingIdx - 1);
+      renderPending(pendingList);
+      return;
+    }
+    if (ev.key === "a") {
+      const p = pendingList[selectedPendingIdx];
+      if (p) act(p.id, "approve");
+      return;
+    }
+    if (ev.key === "d") {
+      const p = pendingList[selectedPendingIdx];
+      if (p) act(p.id, "deny");
+      return;
+    }
+  }
+
+  if (currentTab === "activity") {
+    const rows = filteredAuditRows();
+    if (!rows.length) return;
+    if (ev.key === "j" || ev.key === "k") {
+      const curIdx = rows.findIndex((r) => r.id === activeAuditId);
+      const nextIdx = ev.key === "j"
+        ? (curIdx < 0 ? 0 : Math.min(rows.length - 1, curIdx + 1))
+        : (curIdx < 0 ? 0 : Math.max(0, curIdx - 1));
+      openInspector(rows[nextIdx].id);
+      return;
+    }
+    if (ev.key === "Enter" && !activeAuditId) {
+      openInspector(rows[0].id);
+    }
+  }
+});
 
 // ---- policy editor: edit -> preview -> apply ----
+let policyLoaded = false;
 let loadedHash = null;
 let loadedText = "";
 let previewedText = null;
 let justApplied = false;
-
 let mode = "simple";
 try { if (localStorage.getItem("nodgate-policy-mode") === "yaml") mode = "yaml"; } catch (e) { /* storage unavailable */ }
 let rules = { defaults: { action: "approve" }, policies: [], limits: [], allowed_roots: [] };
-let catalog = { servers: {} };
 let loadedRulesText = "";
 let syncedRules = null;
 let newRoot = "";
 let pendingFocus = "";
+let dragIdx = null;
+const openRules = new Set();
 
 function cleanMatch(m) {
   const o = {};
@@ -887,7 +2527,7 @@ function syncApply() {
 
 function callout(kind, bodyHtml) {
   return '<div class="callout ' + kind + '">' + (kind === "ok" ? ICONS.check : ICONS.alert) +
-    '<div class="body">' + bodyHtml + "</div></div>";
+    '<div style="flex:1;min-width:0">' + bodyHtml + "</div></div>";
 }
 function errBox(escapedHtml) { return callout("err", "<pre>" + escapedHtml + "</pre>"); }
 function say(kind, msg) { $("pmsg").innerHTML = callout(kind, "<pre>" + esc(msg) + "</pre>"); }
@@ -897,7 +2537,7 @@ function resultsPlaceholder() {
     "Replays your recorded calls against these rules and shows which decisions would change.", true);
 }
 
-// ---- simple editor ----
+// ---- simple editor: precedence ladder ----
 const ACTIONS = [["allow", "Allow", "ok"], ["approve", "Ask me", "warn"], ["deny", "Block", "bad"]];
 const DEFAULT_HELP = {
   allow: "Calls that no rule covers go through.",
@@ -965,18 +2605,15 @@ function pairHtml(k, i, m) {
   return '<div class="pair">' + pick(k + i + "-server", "Server", m.server, Object.keys(catalog.servers), m._os, "server") +
     pick(k + i + "-tool", "Tool", m.tool, tools, m._ot, "tool") + "</div>";
 }
-
 function tri(id, f, val, label) {
   return '<label class="chk" for="' + id + '"><input type="checkbox" id="' + id + '" data-f="' + f + '" data-st="' +
     (val === true ? "1" : (val === false ? "0" : "")) + '"' + (val === true ? " checked" : "") + "><span>" + label +
-    (val === false ? ' <em class="muted">' + "(set to 'not' in YAML)" + "</em>" : "") + "</span></label>";
+    (val === false ? ' <em class="muted">(set to not in YAML)</em>' : "") + "</span></label>";
 }
-
 function iconBtn(op, label, icon, extra) {
   return '<button type="button" class="icon-btn" data-op="' + op + '" aria-label="' + esc(label) + '" title="' + esc(label) + '"' +
     (extra || "") + ">" + ICONS[icon] + "</button>";
 }
-
 function argRows(m) {
   const a = m.args || {};
   return Object.keys(a).map((name, j) => {
@@ -993,51 +2630,76 @@ function argRows(m) {
   }).join("");
 }
 
+function ruleFlags(m) {
+  const fs = [];
+  if (m.args_contain_secret === true) fs.push('<span class="chip bad">secret</span>');
+  if (m.result_has_injection === true) fs.push('<span class="chip warn">injection</span>');
+  const argc = Object.keys(m.args || {}).filter(Boolean).length;
+  if (argc) fs.push('<span class="chip">' + argc + " arg</span>");
+  return fs.join("");
+}
+
 function ruleCard(p, i, n) {
   const m = p.match;
   const id = "p" + i;
+  const isOpen = openRules.has(i);
   const opts = ACTIONS.map((a) => '<option value="' + a[0] + '"' + (p.action === a[0] ? " selected" : "") + ">" + a[1] + "</option>").join("");
-  return '<div class="card rule" data-k="p" data-i="' + i + '">' +
-    '<div class="rule-head"><strong>Rule ' + (i + 1) + "</strong>" +
-    '<select class="pill pillsel ' + actionClass(p.action) + '" id="' + id + '-action" data-f="action" aria-label="Rule ' + (i + 1) + ' action">' + opts + "</select>" +
-    '<span class="rule-tools">' +
-    iconBtn("up", "Move rule " + (i + 1) + " up", "up", ' id="' + id + '-up"' + (i === 0 ? " disabled" : "")) +
-    iconBtn("down", "Move rule " + (i + 1) + " down", "down", ' id="' + id + '-down"' + (i === n - 1 ? " disabled" : "")) +
-    iconBtn("dup", "Duplicate rule " + (i + 1), "copy", ' id="' + id + '-dup"') +
-    iconBtn("del", "Delete rule " + (i + 1), "trash", ' id="' + id + '-del"') + "</span></div>" +
-    '<div class="rule-sum">' + esc(summary(p)) + "</div>" +
-    pairHtml("p", i, m) +
-    '<div class="conds">' +
-    tri(id + "-secret", "secret", m.args_contain_secret, "Only if it contains a secret or a file path outside your allowed folders") +
-    tri(id + "-inj", "inj", m.result_has_injection, "Only if the tool's reply looks like a prompt injection") + "</div>" +
-    '<details class="more" data-key="' + id + '"><summary>More conditions</summary>' +
-    argRows(m) +
-    '<div class="hintline">e.g. path matches ~/projects/**</div>' +
-    '<button type="button" class="btn ghost" data-op="addarg" id="' + id + '-addarg">+ Add condition</button></details></div>';
+  return '<div class="ladder-item">' +
+    '<span class="ladder-num">' + (i + 1) + "</span>" +
+    '<div class="rule-box' + (isOpen ? " is-open" : "") + '" draggable="true" data-k="p" data-i="' + i + '">' +
+      '<div class="rule-row" data-op="toggle">' +
+        '<span class="drag-handle" title="Drag to reorder">' + ICONS.grip + "</span>" +
+        '<select class="pillsel ' + actionClass(p.action) + '" id="' + id + '-action" data-f="action" aria-label="Rule ' + (i + 1) + ' action">' + opts + "</select>" +
+        '<span class="rule-sum" title="' + esc(summary(p)) + '">' + esc(summary(p)) + "</span>" +
+        '<span class="rule-flags">' + ruleFlags(m) + "</span>" +
+        '<span class="rule-tools">' +
+          iconBtn("up", "Move rule " + (i + 1) + " up", "up", ' id="' + id + '-up"' + (i === 0 ? " disabled" : "")) +
+          iconBtn("down", "Move rule " + (i + 1) + " down", "down", ' id="' + id + '-down"' + (i === n - 1 ? " disabled" : "")) +
+          iconBtn("dup", "Duplicate rule " + (i + 1), "copy", ' id="' + id + '-dup"') +
+          iconBtn("del", "Delete rule " + (i + 1), "trash", ' id="' + id + '-del"') +
+        "</span>" +
+        '<span class="muted" style="display:inline-flex">' + (isOpen ? ICONS.chevDown : ICONS.chevRight) + "</span>" +
+      "</div>" +
+      (isOpen
+        ? '<div class="rule-editor">' +
+            pairHtml("p", i, m) +
+            '<div class="conds">' +
+              tri(id + "-secret", "secret", m.args_contain_secret, "Only if it contains a secret or a file path outside your allowed folders") +
+              tri(id + "-inj", "inj", m.result_has_injection, "Only if the tool's reply looks like a prompt injection") +
+            "</div>" +
+            '<details class="more" data-key="' + id + '"' + (Object.keys(m.args || {}).length ? " open" : "") + "><summary>More conditions</summary>" +
+              argRows(m) +
+              '<div class="hintline">e.g. path matches ~/projects/**</div>' +
+              '<button type="button" class="btn sm ghost" data-op="addarg" id="' + id + '-addarg">+ Add condition</button>' +
+            "</details>" +
+          "</div>"
+        : "") +
+    "</div></div>";
 }
 
 function defaultsHtml() {
   const d = rules.defaults.action;
-  return '<section class="sgroup"><h3>When no rule matches</h3><p class="help">' + esc(DEFAULT_HELP[d]) + "</p>" +
+  return '<section class="sgroup"><div class="sgroup-head"><h3>When no rule matches</h3>' +
     '<div class="seg" role="group" aria-label="When no rule matches">' +
     ACTIONS.map((a) => '<button type="button" data-op="default" data-v="' + a[0] + '" aria-pressed="' + (d === a[0]) + '">' + a[1] + "</button>").join("") +
-    "</div></section>";
+    '</div></div><p class="help">' + esc(DEFAULT_HELP[d]) + "</p></section>";
 }
 function rulesHtml() {
   const n = rules.policies.length;
-  return '<section class="sgroup"><h3>Rules</h3>' +
-    '<p class="help">Checked top to bottom; the first rule that fits decides. Block rules about secrets always win.</p>' +
-    '<div class="toolbar"><button type="button" class="btn" data-op="addrule" id="addrule">+ Add rule</button>' +
-    '<details class="menu"><summary class="btn">Add from template</summary><div class="menu-list">' +
+  return '<section class="sgroup">' +
+    '<div class="sgroup-head"><h3>Precedence ladder <span class="count">(' + n + ")</span></h3>" +
+    '<div class="toolbar"><button type="button" class="btn sm" data-op="addrule" id="addrule">+ Add rule</button>' +
+    '<details class="menu"><summary class="btn sm">Add from template</summary><div class="menu-list">' +
     TEMPLATES.map((t) => '<button type="button" class="btn ghost" data-op="tmpl" data-v="' + t[0] + '">' + t[1] + "</button>").join("") +
-    "</div></details></div>" +
-    (n ? rules.policies.map((p, i) => ruleCard(p, i, n)).join("")
-       : '<div class="card empty-card">' + emptyState("inbox", "No rules yet", "Add a rule to allow, ask about or block specific tools.", true) + "</div>") +
+    "</div></details></div></div>" +
+    '<p class="help">Checked top to bottom; the first rule that matches decides. Block rules about secrets always win. Drag handles or use arrows to reorder.</p>' +
+    (n ? '<div class="ladder">' + rules.policies.map((p, i) => ruleCard(p, i, n)).join("") + "</div>"
+       : '<div class="card">' + emptyState("inbox", "No rules yet", "Add a rule to allow, ask about or block specific tools.", true) + "</div>") +
     "</section>";
 }
 function rootsHtml() {
   return '<section class="sgroup"><h3>Allowed folders</h3>' +
-    '<p class="help">Requests that point at files outside these folders are treated like secrets. Leave empty to skip the check.</p>' +
+    '<p class="help">Requests pointing to absolute paths outside these folders are treated like secrets.</p>' +
     (rules.allowed_roots.length
       ? '<ul class="roots">' + rules.allowed_roots.map((r, i) =>
         "<li><code>" + esc(r) + "</code>" + iconBtn("delroot", "Remove folder " + r, "x", ' data-i="' + i + '"') + "</li>").join("") + "</ul>"
@@ -1047,26 +2709,28 @@ function rootsHtml() {
     '<button type="button" class="btn" data-op="addroot">Add</button></div></section>';
 }
 function limitsHtml() {
-  return '<section class="sgroup"><h3>Rate limits</h3><p class="help">Calls beyond this are blocked, including ones that would have asked you.</p>' +
+  return '<section class="sgroup"><div class="sgroup-head"><h3>Rate limits</h3>' +
+    '<button type="button" class="btn sm" data-op="addlimit">+ Add limit</button></div>' +
+    '<p class="help">Calls beyond this cap are blocked before anyone is asked.</p>' +
     rules.limits.map((l, i) =>
-      '<div class="card rule" data-k="l" data-i="' + i + '">' + pairHtml("l", i, l.match) +
+      '<div class="limit-card" data-k="l" data-i="' + i + '">' + pairHtml("l", i, l.match) +
       '<div class="limit-line"><label for="l' + i + '-max">At most</label>' +
       '<input class="field num" type="number" min="1" step="1" id="l' + i + '-max" data-f="max" value="' +
-      esc(l.max_calls_per_hour === undefined ? "" : l.max_calls_per_hour) + '"><span>calls per hour</span><span class="grow"></span>' +
+      esc(l.max_calls_per_hour === undefined ? "" : l.max_calls_per_hour) + '"><span>calls per hour</span><span style="flex:1"></span>' +
       iconBtn("dellimit", "Remove limit " + (i + 1), "x") + "</div></div>").join("") +
-    '<div class="toolbar"><button type="button" class="btn" data-op="addlimit">+ Add limit</button></div></section>';
+    "</section>";
 }
 
 function renderSimple() {
   const root = $("simple");
   const active = pendingFocus || (document.activeElement && root.contains(document.activeElement) ? document.activeElement.id : "");
   pendingFocus = "";
-  const open = {};
-  root.querySelectorAll("details.more").forEach((d) => { open[d.getAttribute("data-key")] = d.open; });
+  const openMore = {};
+  root.querySelectorAll("details.more").forEach((d) => { openMore[d.getAttribute("data-key")] = d.open; });
   const top = root.scrollTop;
   root.innerHTML = defaultsHtml() + rulesHtml() + rootsHtml() + limitsHtml();
   root.querySelectorAll('input[data-st="0"]').forEach((e) => { e.indeterminate = true; });
-  root.querySelectorAll("details.more").forEach((d) => { if (open[d.getAttribute("data-key")]) d.open = true; });
+  root.querySelectorAll("details.more").forEach((d) => { if (openMore[d.getAttribute("data-key")]) d.open = true; });
   root.scrollTop = top;
   if (active) {
     const el = $(active);
@@ -1074,8 +2738,62 @@ function renderSimple() {
   }
 }
 function touched() { justApplied = false; renderSimple(); syncApply(); }
-
 function matchOf(k, i) { return k === "p" ? rules.policies[i].match : rules.limits[i].match; }
+
+function moveRule(from, to) {
+  const ps = rules.policies;
+  if (from === to || from < 0 || to < 0 || from >= ps.length || to >= ps.length) return;
+  const item = ps.splice(from, 1)[0];
+  ps.splice(to, 0, item);
+  const nextOpen = new Set();
+  openRules.forEach((idx) => {
+    if (idx === from) nextOpen.add(to);
+    else if (from < to && idx > from && idx <= to) nextOpen.add(idx - 1);
+    else if (from > to && idx >= to && idx < from) nextOpen.add(idx + 1);
+    else nextOpen.add(idx);
+  });
+  openRules.clear();
+  nextOpen.forEach((idx) => openRules.add(idx));
+  touched();
+}
+
+// drag-and-drop reorder for the precedence ladder
+$("simple").addEventListener("dragstart", (ev) => {
+  const box = ev.target.closest(".rule-box[data-k='p']");
+  if (!box) return;
+  dragIdx = Number(box.getAttribute("data-i"));
+  box.classList.add("dragging");
+  ev.dataTransfer.effectAllowed = "move";
+  try { ev.dataTransfer.setData("text/plain", String(dragIdx)); } catch (e) { /* noop */ }
+});
+$("simple").addEventListener("dragover", (ev) => {
+  if (dragIdx === null) return;
+  const box = ev.target.closest(".rule-box[data-k='p']");
+  if (!box) return;
+  ev.preventDefault();
+  document.querySelectorAll(".rule-box.drag-over").forEach((el) => el.classList.remove("drag-over"));
+  if (Number(box.getAttribute("data-i")) !== dragIdx) box.classList.add("drag-over");
+});
+$("simple").addEventListener("drop", (ev) => {
+  if (dragIdx === null) return;
+  const box = ev.target.closest(".rule-box[data-k='p']");
+  const from = dragIdx;
+  dragIdx = null;
+  document.querySelectorAll(".rule-box.drag-over, .rule-box.dragging").forEach((el) => {
+    el.classList.remove("drag-over");
+    el.classList.remove("dragging");
+  });
+  if (!box) return;
+  ev.preventDefault();
+  moveRule(from, Number(box.getAttribute("data-i")));
+});
+$("simple").addEventListener("dragend", () => {
+  dragIdx = null;
+  document.querySelectorAll(".rule-box.drag-over, .rule-box.dragging").forEach((el) => {
+    el.classList.remove("drag-over");
+    el.classList.remove("dragging");
+  });
+});
 
 $("simple").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-op]");
@@ -1085,27 +2803,49 @@ $("simple").addEventListener("click", (ev) => {
   const k = c ? c.getAttribute("data-k") : "";
   const i = c ? Number(c.getAttribute("data-i")) : -1;
   const ps = rules.policies;
+  if (op === "toggle") {
+    if (ev.target.closest("select, button, .drag-handle")) return;
+    if (openRules.has(i)) openRules.delete(i); else openRules.add(i);
+    renderSimple();
+    return;
+  }
   if (op === "default") rules.defaults.action = b.getAttribute("data-v");
   else if (op === "up" || op === "down") {
     const j = op === "up" ? i - 1 : i + 1;
     if (j < 0 || j >= ps.length) return;
-    const t = ps[i]; ps[i] = ps[j]; ps[j] = t;
     const more = op === "up" ? j > 0 : j < ps.length - 1;
     pendingFocus = "p" + j + "-" + (more ? op : (op === "up" ? "down" : "up"));
+    moveRule(i, j);
+    return;
   } else if (op === "dup") {
     ps.splice(i + 1, 0, JSON.parse(JSON.stringify(ps[i])));
+    openRules.add(i + 1);
     pendingFocus = "p" + (i + 1) + "-dup";
-  } else if (op === "del") ps.splice(i, 1);
-  else if (op === "addrule") {
+  } else if (op === "del") {
+    ps.splice(i, 1);
+    const nextOpen = new Set();
+    openRules.forEach((idx) => {
+      if (idx < i) nextOpen.add(idx);
+      else if (idx > i) nextOpen.add(idx - 1);
+    });
+    openRules.clear();
+    nextOpen.forEach((idx) => openRules.add(idx));
+  } else if (op === "addrule") {
     ps.push({ match: {}, action: "approve" });
+    openRules.add(ps.length - 1);
     pendingFocus = "p" + (ps.length - 1) + "-server";
   } else if (op === "tmpl") {
     const t = b.getAttribute("data-v");
-    if (t === "secrets") { ps.unshift({ match: { args_contain_secret: true }, action: "deny" }); pendingFocus = "p0-server"; }
-    else {
+    if (t === "secrets") {
+      ps.unshift({ match: { args_contain_secret: true }, action: "deny" });
+      openRules.add(0);
+      pendingFocus = "p0-action";
+    } else {
       ps.push({ match: {}, action: t === "allow" ? "allow" : (t === "ask" ? "approve" : "deny") });
+      openRules.add(ps.length - 1);
       pendingFocus = "p" + (ps.length - 1) + "-server";
     }
+    document.querySelectorAll("details.menu[open]").forEach((d) => { d.open = false; });
   } else if (op === "addarg") {
     const m = matchOf(k, i);
     const a = m.args || {};
@@ -1162,7 +2902,10 @@ $("simple").addEventListener("input", (ev) => {
     const keys = Object.keys(m.args);
     m.args[keys[Number(e.getAttribute("data-j"))]] = e.value;
   } else return;
-  if (k === "p") c.querySelector(".rule-sum").textContent = summary(rules.policies[i]);
+  if (k === "p") {
+    const sum = c.querySelector(".rule-sum");
+    if (sum) sum.textContent = summary(rules.policies[i]);
+  }
   justApplied = false;
   syncApply();
 });
@@ -1305,14 +3048,31 @@ function groupChanges(changes) {
   return Array.from(by.values());
 }
 
+function simTile(label, value, cls) {
+  return '<div class="sim-tile' + (cls ? " " + cls : "") + '"><span class="k">' + esc(label) + '</span><span class="v">' + esc(value) + "</span></div>";
+}
+
 function renderResult(s) {
-  let html = '<h3>What would have changed</h3><p class="help">Your last recorded calls, replayed against these rules.</p><div class="stats">' +
-    tile("Unchanged", s.unchanged, "info") + tile("Now allowed", s.nowAllowed, "ok") +
-    tile("Now blocked", s.nowDenied, "bad") + tile("Now asks you", s.nowPrompt, "warn") + "</div>";
+  const sum = s.unchanged + s.nowAllowed + s.nowDenied + s.nowPrompt;
+  const deltaBar = sum > 0
+    ? '<div class="ratio-bar" style="height:6px">' +
+        (s.unchanged ? '<div class="seg-info" style="width:' + ((s.unchanged / sum) * 100).toFixed(1) + '%"></div>' : "") +
+        (s.nowAllowed ? '<div class="seg-ok" style="width:' + ((s.nowAllowed / sum) * 100).toFixed(1) + '%"></div>' : "") +
+        (s.nowDenied ? '<div class="seg-bad" style="width:' + ((s.nowDenied / sum) * 100).toFixed(1) + '%"></div>' : "") +
+        (s.nowPrompt ? '<div class="seg-warn" style="width:' + ((s.nowPrompt / sum) * 100).toFixed(1) + '%"></div>' : "") +
+      "</div>"
+    : "";
+  let html = '<h3>What would have changed</h3><p class="help">Your last recorded calls, replayed against these rules.</p>' +
+    '<div class="sim-stats">' +
+      simTile("Unchanged", s.unchanged, "") +
+      simTile("Now allowed", s.nowAllowed, "ok") +
+      simTile("Now blocked", s.nowDenied, "bad") +
+      simTile("Now asks you", s.nowPrompt, "warn") +
+    "</div>" + deltaBar;
   const notes = [];
   if (s.skipped > 0) notes.push("<div>" + esc(s.skipped) + " calls skipped (not enough detail recorded)</div>");
   if (s.approximate > 0) notes.push("<div>" + esc(s.approximate) + " calls estimated (secrets were hidden in the log)</div>");
-  if (notes.length) html += '<div class="notes">' + notes.join("") + "</div>";
+  if (notes.length) html += '<div class="sim-notes">' + notes.join("") + "</div>";
   html += s.changes.length === 0
     ? callout("ok", "No past calls would change. Safe to apply.")
     : '<ul class="changes">' + groupChanges(s.changes).map(changeRow).join("") + "</ul>";
@@ -1341,7 +3101,7 @@ $("preview").onclick = async () => {
   try {
     const j = await pcall("/api/policy/preview", payload());
     renderResult(j.result);
-    if (window.matchMedia("(max-width: 999px)").matches) $("presult").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (window.matchMedia("(max-width: 1060px)").matches) $("presult").scrollIntoView({ behavior: "smooth", block: "start" });
     previewedText = text;
   } catch (e) {
     resultsPlaceholder();
@@ -1378,7 +3138,7 @@ $("apply").onclick = async () => {
   syncApply();
 };
 
-// ---- live connection ----
+// ---- live SSE connection ----
 function setConn(on) {
   $("conn").className = "conn" + (on ? " on" : "");
   $("conn-txt").textContent = on ? "Live" : "Reconnecting…";
@@ -1399,4 +3159,5 @@ syncApply();
 refresh();
 </script>
 </body>
-</html>`;
+</html>
+`;
