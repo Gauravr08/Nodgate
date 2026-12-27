@@ -1388,6 +1388,13 @@ export const DASHBOARD_HTML = `<!doctype html>
     .editor-foot .hint { display: none; }
     .rule-sum { white-space: normal; }
   }
+  @media (max-width: 600px) {
+    .rule-row { flex-wrap: wrap; }
+    .rule-tools { margin-left: auto; }
+    .rule-sum { order: 1; flex: 1 0 100%; overflow-wrap: anywhere; }
+    .rule-flags { order: 2; }
+    .rule-flags:empty { display: none; }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
   }
@@ -2684,9 +2691,9 @@ function ruleCard(p, i, n) {
   const opts = ACTIONS.map((a) => '<option value="' + a[0] + '"' + (p.action === a[0] ? " selected" : "") + ">" + a[1] + "</option>").join("");
   return '<div class="ladder-item">' +
     '<span class="ladder-num">' + (i + 1) + "</span>" +
-    '<div class="rule-box' + (isOpen ? " is-open" : "") + '" draggable="true" data-k="p" data-i="' + i + '">' +
+    '<div class="rule-box' + (isOpen ? " is-open" : "") + '" data-k="p" data-i="' + i + '">' +
       '<div class="rule-row" data-op="toggle">' +
-        '<span class="drag-handle" title="Drag to reorder">' + ICONS.grip + "</span>" +
+        '<span class="drag-handle" draggable="true" title="Drag to reorder">' + ICONS.grip + "</span>" +
         '<select class="pillsel ' + actionClass(p.action) + '" id="' + id + '-action" data-f="action" aria-label="Rule ' + (i + 1) + ' action">' + opts + "</select>" +
         '<span class="rule-sum" title="' + esc(summary(p)) + '">' + esc(summary(p)) + "</span>" +
         '<span class="rule-flags">' + ruleFlags(m) + "</span>" +
@@ -2696,7 +2703,8 @@ function ruleCard(p, i, n) {
           iconBtn("dup", "Duplicate rule " + (i + 1), "copy", ' id="' + id + '-dup"') +
           iconBtn("del", "Delete rule " + (i + 1), "trash", ' id="' + id + '-del"') +
         "</span>" +
-        '<span class="muted" style="display:inline-flex">' + (isOpen ? ICONS.chevDown : ICONS.chevRight) + "</span>" +
+        iconBtn("toggle", (isOpen ? "Close rule " : "Edit rule ") + (i + 1), isOpen ? "chevDown" : "chevRight",
+          ' id="' + id + '-toggle" aria-expanded="' + isOpen + '"') +
       "</div>" +
       (isOpen
         ? '<div class="rule-editor">' +
@@ -2730,7 +2738,7 @@ function rulesHtml() {
     '<details class="menu"><summary class="btn sm">Add from template</summary><div class="menu-list">' +
     TEMPLATES.map((t) => '<button type="button" class="btn ghost" data-op="tmpl" data-v="' + t[0] + '">' + t[1] + "</button>").join("") +
     "</div></details></div></div>" +
-    '<p class="help">Checked top to bottom; the first rule that matches decides. Block rules about secrets always win. Drag handles or use arrows to reorder.</p>' +
+    '<p class="help">Checked top to bottom; the first rule that matches decides. Block rules about secrets always win. Drag the handle or use the arrows to reorder.</p>' +
     (n ? '<div class="ladder">' + rules.policies.map((p, i) => ruleCard(p, i, n)).join("") + "</div>"
        : '<div class="card">' + emptyState("inbox", "No rules yet", "Add a rule to allow, ask about or block specific tools.", true) + "</div>") +
     "</section>";
@@ -2795,14 +2803,15 @@ function moveRule(from, to) {
   touched();
 }
 
-// drag-and-drop reorder for the precedence ladder
+// drag-and-drop reorder; only the handle drags, so text in a rule can still be selected
 $("simple").addEventListener("dragstart", (ev) => {
-  const box = ev.target.closest(".rule-box[data-k='p']");
+  const handle = ev.target.closest && ev.target.closest(".drag-handle");
+  const box = handle && handle.closest(".rule-box[data-k='p']");
   if (!box) return;
   dragIdx = Number(box.getAttribute("data-i"));
   box.classList.add("dragging");
   ev.dataTransfer.effectAllowed = "move";
-  try { ev.dataTransfer.setData("text/plain", String(dragIdx)); } catch (e) { /* noop */ }
+  try { ev.dataTransfer.setDragImage(box, 12, 20); ev.dataTransfer.setData("text/plain", String(dragIdx)); } catch (e) { /* noop */ }
 });
 $("simple").addEventListener("dragover", (ev) => {
   if (dragIdx === null) return;
@@ -2842,7 +2851,7 @@ $("simple").addEventListener("click", (ev) => {
   const i = c ? Number(c.getAttribute("data-i")) : -1;
   const ps = rules.policies;
   if (op === "toggle") {
-    if (ev.target.closest("select, button, .drag-handle")) return;
+    if (b.tagName !== "BUTTON" && ev.target.closest("select, button, .drag-handle")) return;
     if (openRules.has(i)) openRules.delete(i); else openRules.add(i);
     renderSimple();
     return;
