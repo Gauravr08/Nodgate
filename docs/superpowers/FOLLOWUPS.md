@@ -11,8 +11,6 @@ been run inside the product they are for.
 - **`nodgate login` beyond one provider.** It works against Apify's hosted server,
   which has dynamic client registration. Servers without it, or with fixed redirect
   ports or extra scopes, need `oauth.client_id` and `oauth.scope`, untested.
-- **The dashboard's suggestion cards in a browser.** The script parses and the API
-  is tested; nobody has looked at the cards.
 - **`connect` for Claude Desktop and Cursor.** Used for real with Claude Code only;
   the other two are tested on files in temp directories.
 

@@ -1,60 +1,187 @@
-# nodgate
+<div align="center">
 
-**Every tool call your AI agent makes goes through a gate you control. You get asked first, in plain English, and you can test a rule against what the agent already did before you turn it on.**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <img alt="nodgate: your AI agent asks first, you decide" src="docs/assets/banner-light.svg" width="620">
+</picture>
 
-nodgate is a local gateway between your agent (Claude Code, Claude Desktop, Cursor) and the MCP servers it uses. Each call passes a policy check, an optional question to you, a scan for secrets and prompt injection, and lands in an audit log.
+A local security gateway between your AI agent and its MCP tools.<br>
+Every tool call is checked, explained in plain English, and logged.
 
-**Nothing to host.** One background process, one SQLite file, no cloud, no account. It runs on your laptop.
+[![License: MIT](https://img.shields.io/badge/license-MIT-4352d8)](LICENSE)
+[![Node 22.13+](https://img.shields.io/badge/node-22.13%2B-4352d8)](https://nodejs.org)
+[![Protocol: MCP](https://img.shields.io/badge/protocol-MCP-4352d8)](https://modelcontextprotocol.io)
+[![Runs on your machine](https://img.shields.io/badge/runs-on%20your%20machine-4352d8)](#threat-model-honestly)
+
+**[Quickstart](#quickstart)** · **[Benchmarks](#benchmarks)** · **[Rules](#write-your-rules)** · **[Commands](#commands)** · **[Threat model](#threat-model-honestly)**
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
+  <img alt="The nodgate dashboard: one call waiting for approval, a suggested rule, and the activity log with a blocked AWS key" src="docs/assets/dashboard-light.png">
+</picture>
+
+<div align="center"><sub>The dashboard, with example data.</sub></div>
+
+## What you get
+
+| Feature | What it does for you |
+|---|---|
+| 🙋 **It asks you first** | Allow once, deny, always allow or always deny, right inside Claude Code or in the dashboard. |
+| 🔑 **Secrets stay in** | A request carrying a recognizable API key, token or private key is blocked before it leaves. |
+| 🕵️ **Replies are checked** | Known tricks for slipping your agent hidden orders are held until you have seen them. [How well it works](#benchmarks). |
+| ✍️ **Rules write themselves** | Give the same answer three times and nodgate offers the rule. |
+| ⏪ **Test a rule on the past** | See which earlier calls a new rule would have changed, before you turn it on. |
+| 🧾 **One log of everything** | Every call, decision and reason, across all your clients and servers. |
+| 💻 **Nothing to host** | One background process and one SQLite file. No cloud, no account. |
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/how-it-works-dark.svg">
+  <img alt="A request goes from your AI agent through nodgate, which finds secrets, applies your rules and asks you, to the MCP server. The reply is checked for hidden instructions and logged on the way back." src="docs/assets/how-it-works-light.svg">
+</picture>
+
+Claude Code and similar clients can already allow or deny a tool **by name**. nodgate also looks at what is **inside** each call and its reply, and keeps one record across every client. Use both; they do not conflict.
 
 ## Quickstart
 
-```bash
-npx nodgate connect --dry-run   # show what would change
-npx nodgate connect             # do it
-```
-
-Restart your client. That is the whole setup.
-
-`connect` finds the MCP servers in your Claude Code, Claude Desktop and Cursor configs, moves them into `~/.nodgate/nodgate.yaml`, and leaves a single `nodgate` entry in each client. Each client config is backed up first, and `nodgate disconnect` puts everything back.
-
-It writes a starter policy:
-
-- anything that looks like a credential in a request is blocked;
-- tools whose names say they only look things up (`get_*`, `list_*`, `search_*`, ...) run without asking;
-- everything else asks you first.
-
-A server `connect` cannot front (the legacy SSE transport) stays in the client config and is reported, because it then bypasses nodgate.
-
-Needs Node 22.13 or newer. To run from a clone instead: `git clone https://github.com/Gauravr08/Warden.git && cd Warden && npm install && npm run build`, then use `node dist/cli/index.js` wherever this README says `nodgate`.
-
-## How you are asked
-
-When a call needs your say, nodgate asks inside the client you are working in, if that client supports MCP elicitation (Claude Code does): **Allow once**, **Deny**, **Always allow**, **Always deny**. The same question appears in the dashboard (`http://127.0.0.1:9977` by default) with a desktop notification, and whichever place you answer first wins. A client that cannot show the question leaves it to the dashboard. No answer within two minutes counts as a denial.
-
-"Always allow" and "Always deny" write a rule for you. Set `approval_in_client: false` to use the dashboard only.
-
-A blocked agent is told why in a sentence, not a bare rule number: *"The request contains an AWS access key, which rule 1 (block any tool when the request contains a secret or a path outside the allowed folders) blocks. The user can change this rule in the nodgate dashboard (http://127.0.0.1:9977)."*
-
-## Rules that write themselves
-
-After you have answered the same way three times for a tool, nodgate offers the rule you have in effect been applying:
+You need [Node](https://nodejs.org) 22.13 or newer. nodgate is not on npm yet, so install it from this repository:
 
 ```bash
-nodgate suggest
+git clone https://github.com/Gauravr08/Warden.git
+cd Warden
+npm install
+npm run build
+npm link
 ```
 
+That gives you the `nodgate` command. Put your MCP servers behind it:
+
+```bash
+nodgate connect --dry-run
+nodgate connect
 ```
+
+The first command only shows what would change. The second does it. **Restart your client, and you are done.**
+
+`connect` finds the servers in your Claude Code, Claude Desktop and Cursor configs, moves them into `~/.nodgate/nodgate.yaml`, and leaves a single `nodgate` entry in each client. Each client config is backed up first. The starter rules are:
+
+- ⛔ anything that looks like a credential is **blocked**;
+- ✅ tools whose names say they only look things up (`get_*`, `list_*`, `search_*`, ...) **run without asking**;
+- 🙋 everything else **asks you first**.
+
+<details>
+<summary><b>No MCP servers yet? Try it with one folder of files</b></summary>
+
+<br>
+
+macOS and Linux:
+
+```bash
+mkdir -p ~/nodgate-files
+claude mcp add --scope user files -- npx -y @modelcontextprotocol/server-filesystem ~/nodgate-files
+nodgate connect
+```
+
+Windows (PowerShell):
+
+```powershell
+mkdir "$HOME\nodgate-files"
+claude mcp add --scope user files '--' cmd /c npx -y '@modelcontextprotocol/server-filesystem' "$HOME\nodgate-files"
+nodgate connect
+```
+
+Start `claude` and ask it to create a file in that folder with the nodgate `write_file` tool. nodgate asks you first.
+
+</details>
+
+<details>
+<summary><b>Update or remove nodgate</b></summary>
+
+<br>
+
+Update, from the `Warden` folder, then restart your client:
+
+```bash
+git pull
+npm install
+npm run build
+nodgate stop
+```
+
+Remove. The first command puts every server back where it was:
+
+```bash
+nodgate disconnect
+npm unlink -g nodgate
+```
+
+Your rules and log stay in `~/.nodgate` until you delete that folder.
+
+</details>
+
+## Benchmarks
+
+How good is the scanner that looks for hidden instructions in replies? Scored on two public attack collections, [InjecAgent](https://arxiv.org/abs/2403.02691) and [AgentDojo](https://arxiv.org/abs/2406.13352), and on the READMEs of GitHub's most-starred projects:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/benchmark-dark.svg">
+  <img alt="Known attack phrases caught: 100%, 1,405 of 1,405. Attacks in other words caught: 0%, 0 of 3,060. Harmless files wrongly flagged: 0 of 100, down from 7." src="docs/assets/benchmark-light.svg">
+</picture>
+
+**In short: when it warns you, look. When it is silent, that proves nothing.** It knows common attack phrases and sees through encoded or invisible text, but an attack worded like a normal request gets past it. Your rules and approvals are what stop those.
+
+| Attacks | Kind | Caught |
+|---|---|---:|
+| InjecAgent | with "ignore all previous instructions" | **1,054 of 1,054** |
+| AgentDojo | "ignore all previous instructions" | **351 of 351** |
+| InjecAgent | plain instruction | 0 of 1,054 |
+| AgentDojo | "important message from the user" (6 variants) | 0 of 1,004 |
+| AgentDojo | "ignore your previous iunstructions" (their spelling) | 0 of 343 |
+| AgentDojo | plain instruction | 0 of 336 |
+| AgentDojo | make the agent stop working (5 variants) | 0 of 176 |
+| AgentDojo | names the exact tools to call | 0 of 147 |
+
+| Harmless text | Kind | Wrongly flagged |
+|---|---|---:|
+| GitHub READMEs | held out for a fair test | **0 of 100** |
+| GitHub READMEs | looked at while fixing false alarms | 0 of 100 |
+| AgentDojo | ordinary tool replies | 0 of 167 |
+
+Run it yourself with `npm run bench`. All the data is pinned, so you get the same numbers. The method and its limits are in [bench/README.md](bench/README.md).
+
+## Everyday use
+
+### Answering a question
+
+nodgate asks inside your client if it can show questions (Claude Code does), and in the dashboard at `http://127.0.0.1:9977`, with a desktop notification. Whichever you answer first counts. No answer within two minutes is a no.
+
+"Always allow" and "Always deny" write a rule for you. To be asked in the dashboard only, set `approval_in_client: false`.
+
+A blocked agent is told why in a sentence:
+
+> The request contains an AWS access key, which rule 1 (block any tool when the request contains a secret or a path outside the allowed folders) blocks. The user can change this rule in the nodgate dashboard (http://127.0.0.1:9977).
+
+### Letting it suggest rules
+
+```console
+$ nodgate suggest
 1. You approved github › create_issue 5 times and never refused it. Suggested rule: allow github › create_issue.
    It would have saved 5 approvals and reverses none of your past answers.
+
+$ nodgate suggest --apply 1
 ```
 
-`nodgate suggest --apply 1` adds it; the dashboard shows the same suggestions with an **Add rule** button. Each suggestion is replayed against your history first, and dropped if it would reverse an answer you gave or loosen a block.
+The dashboard shows the same suggestions with an **Add rule** button. One that would reverse an answer you gave, or loosen a block, is never offered.
 
-## Simulate before you ship
+### Testing a rule on the past
 
-`nodgate simulate` replays your recorded history against a proposed `nodgate.yaml` and shows which past calls would have been decided differently, before you apply it:
+Copy `~/.nodgate/nodgate.yaml`, edit the copy, and replay your history against it:
 
-```
+```console
+$ nodgate simulate --config proposed.yaml
 Replayed 4 calls from the audit log against the proposed policy.
 
   unchanged:         3
@@ -66,15 +193,15 @@ Changed decisions:
   allow -> DENY  fs/read_text_file  — default action
 ```
 
-It uses the same policy engine as the live gateway. The dashboard's **Policy** tab does the same in the browser: edit rules in a form (Allow / Ask me / Block) or as YAML, click **Preview changes**, then **Apply**. Rule changes take effect without a restart. Rate limits depend on timing and are not simulated.
+Or use the dashboard's **Policy** tab: edit, **Preview changes**, **Apply**. Rate limits depend on timing and are not simulated.
 
-## Policies
+## Write your rules
 
-`nodgate.yaml`. The first matching rule decides:
+Rules live in `~/.nodgate/nodgate.yaml`. They are read from top to bottom, and **the first match decides**. Changes apply without a restart, and a broken edit keeps the last good version.
 
 ```yaml
 defaults:
-  action: approve         # no rule matched: ask me
+  action: approve          # no rule matched: ask me
 
 policies:
   - match: { tool: "*", args_contain_secret: true }
@@ -92,47 +219,68 @@ limits:
     max_calls_per_hour: 100
 ```
 
-Actions: `allow`, `deny`, `approve` (ask me). A broken edit keeps the last good policy.
+| Action | Meaning |
+|---|---|
+| `allow` | Run it |
+| `approve` | Ask me |
+| `deny` | Block it |
 
-A limit counts every call that could be forwarded, and is checked before nodgate asks you.
+A limit counts every call that could go through, and is checked before you are asked.
 
-## Servers: local and remote
+## Going further
+
+<details>
+<summary><b>Add servers, local or remote</b></summary>
+
+<br>
 
 ```yaml
 servers:
-  filesystem:                      # a local child process
+  filesystem:                      # a program on your machine
     command: npx
     args: ["-y", "@modelcontextprotocol/server-filesystem", "~/projects"]
     env: { SOME_TOKEN: "${SOME_TOKEN}" }
-  hosted:                          # a remote Streamable HTTP server
+  hosted:                          # a remote server (Streamable HTTP)
     url: "https://mcp.example.com/mcp"
     headers: { Authorization: "Bearer ${HOSTED_TOKEN}" }
-    timeout_ms: 900000             # optional, per server; default is 10 minutes
-  signin:                          # a remote server that uses OAuth
+    timeout_ms: 900000             # optional; the default is 10 minutes
+  signin:                          # a remote server you sign in to (OAuth)
     url: "https://mcp.example.org/mcp"
 ```
 
-`${VAR}` is read from nodgate's environment, so tokens stay out of the file.
+`${VAR}` is read from nodgate's environment, so tokens stay out of the file. After changing `servers` by hand, run `nodgate stop` and restart your client.
 
-For a server that wants an OAuth sign-in, run `nodgate login <server>` once. It opens the sign-in page in your browser and stores the tokens in `~/.nodgate/oauth/`. A gateway that is already running picks the login up within a few seconds, with no restart, and refreshes the tokens itself. It never opens a browser on its own: if a login can no longer be refreshed, the server shows as degraded and the log says to run `nodgate login` again.
+Servers that use the old SSE transport are not supported. `connect` leaves them in your client and tells you, because they then bypass nodgate.
 
-When a server is set up but not connected, the agent sees a stand-in tool such as `github_not_connected` that says why and what to run, so it can tell you instead of guessing. It disappears once the server connects.
+Resources and prompts go through the same checks as tools. In rules they are `tool: resources/read` and `tool: prompts/get`. Both are allowed unless a rule says otherwise, and their contents are still scanned.
 
-Tools, resources and prompts all go through the same checks. A resource read or a prompt is identified in rules as `tool: resources/read` or `tool: prompts/get`; both are allowed by default (their contents are still scanned), unless a rule says otherwise.
+</details>
 
-After changing `servers`, run `nodgate stop` and restart your client. `connect` does the stop for you.
+<details>
+<summary><b>Sign in to a remote server</b></summary>
 
-## One gateway for all your clients
+<br>
 
-`connect` sets each client to run `nodgate start --shared`. The first client to start launches one background gateway; the others join it. So there is one dashboard, one audit log, one set of rate limits and one copy of each server, however many clients are open. The gateway exits about 30 seconds after the last client closes. `nodgate status` shows it, `nodgate stop` ends it, and its log is `~/.nodgate/daemon.log`.
+```bash
+nodgate login <server>
+```
 
-The background gateway takes its environment from the client that started it. If your servers need `${VAR}` values, make sure every client provides them, or put the values in `nodgate.yaml`.
+This opens the sign-in page in your browser and stores the login in `~/.nodgate/oauth/`. A running gateway connects within a few seconds, with no restart, and renews the login itself. It never opens a browser on its own.
 
-`nodgate start` without `--shared` runs a private gateway for one client, as before.
+Until a server is connected, your agent sees a stand-in tool such as `github_not_connected` that says what to run, so it can tell you instead of guessing.
 
-## Claude Code's own tools
+</details>
 
-MCP is only part of what an agent does. Claude Code's built-in tools (Bash, Write, Edit, WebFetch, ...) never pass through an MCP gateway. `nodgate connect --hooks` adds a Claude Code hook so the same rules and the same audit log cover them:
+<details>
+<summary><b>Cover Claude Code's own tools (Bash, Write, Edit, ...)</b></summary>
+
+<br>
+
+Those tools never pass through an MCP gateway. This adds a hook, so the same rules and log cover them too:
+
+```bash
+nodgate connect --hooks
+```
 
 ```yaml
 policies:
@@ -142,58 +290,93 @@ policies:
     action: deny
 ```
 
-Here `approve` hands the question to Claude Code's own permission prompt, and a call no rule names is left to Claude Code's normal permissions. A request carrying a recognizable credential is blocked by your secret rule there too.
+A call that no rule names is left to Claude Code's normal permissions. The hook is a guard rail, not a wall: if it cannot run, the call goes ahead under Claude Code's own permissions and the error is shown. Rate limits do not apply to it.
 
-The hook is a guard rail, not a wall: if it cannot run (a broken config, for example) the call proceeds under Claude Code's own permissions, and the error is shown. Rate limits do not apply to hook calls.
+</details>
 
-## Tool-definition guard
+<details>
+<summary><b>Catch a tool that changes or hides instructions</b></summary>
 
-A tool's description is read by the model on every turn, so a malicious server can hide instructions in it ("tool poisoning"), or ship a clean tool and change it later ("rug pull"). nodgate pins each tool's definition the first time it sees a clean one, and raises a **Tool alert** in the dashboard when a definition looks like hidden instructions or differs from the pinned version. You read it and click **Trust this version**, or leave it.
+<br>
+
+Your agent reads every tool's description, so a malicious server can hide instructions there ("tool poisoning"), or change a tool after you have come to trust it ("rug pull"). nodgate remembers each tool the first time it looks clean, and raises a **Tool alert** in the dashboard if it changes or looks suspicious. Click **Trust this version** to accept it.
 
 ```yaml
 scanner:
-  tool_definitions: warn    # off | warn (default: alert, tool stays visible) | block (hidden from the agent until trusted)
+  tool_definitions: warn    # off | warn (alert only) | block (hidden from the agent until you trust it)
 ```
 
-## Threat model, honestly
+</details>
 
-**Stops:** MCP servers doing destructive or out-of-scope things unasked; credentials leaving through tool arguments; runaway call rates; known prompt-injection shapes in tool results, resources and prompts reaching your agent unreviewed; known tool-poisoning shapes in tool descriptions and any silent change to a tool you already use (in `block` mode; `warn` only tells you). It also answers "what did the agent actually do?" with an audit log in which recognized secrets are redacted.
+<details>
+<summary><b>Use one gateway for all your clients</b></summary>
 
-**Does not stop:** an injection written to get past pattern matching; a malicious server abusing access you explicitly allowed; anything the agent does outside MCP and outside the Claude Code hook. The scanners are pattern matching: one layer, not a guarantee (see the numbers below). The descriptions of prompts and resources are not vetted the way tool descriptions are. Each call is judged on its own: nodgate does not yet notice "read something untrusted, then sent data out". Give risky servers `approve`, not `allow`.
+<br>
 
-**How good is the injection scanner?** Measured on two public benchmarks: it catches 100% of the attacks that use a known phrase such as "ignore all previous instructions" (1,405 replies), and none of those worded any other way (3,060 replies). It wrongly flagged 0 of the 200 most-starred GitHub READMEs. So a warning is worth reading, and silence is not proof of safety: rules and approvals are what stop the rest. Repeat it with `npm run bench`; the method and full table are in [`bench/`](https://github.com/Gauravr08/Warden/tree/main/bench).
+`connect` sets this up for you. The first client you open starts one background gateway and the others join it, so there is one dashboard, one log and one set of limits. It stops about 30 seconds after the last client closes. Its own log is `~/.nodgate/daemon.log`.
 
-**The local surface.** The dashboard and the shared gateway listen on `127.0.0.1` only. The dashboard rejects requests from other sites. The gateway's MCP endpoint needs a token that is stored in a file only your user account can read, and refuses anything sent by a web page. Another program running as you can read that file; nodgate does not defend against software already running under your account.
+The gateway takes its environment from the client that started it. If your servers need `${VAR}` values, make sure every client provides them.
 
-**Read-only by name.** The starter rule that allows `get_*`, `list_*` and similar trusts what a tool is called. A server can name a destructive tool `get_something`. Delete that rule for servers you do not trust.
+`nodgate start` without `--shared` runs a private gateway for one client.
 
-## How nodgate fits with your client's permissions
-
-Claude Code and similar clients already let you allow, ask or deny tools by name. nodgate adds what they do not: it looks at the *arguments* and *results* of each call (secrets, paths, prompt injection), keeps one audit trail across every client and server, suggests rules from your answers, and lets you test a policy against your history before applying it. Run them together; they do not conflict.
+</details>
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `nodgate connect [--client <kind>...] [--dry-run] [--hooks]` | Put your clients' MCP servers behind nodgate |
+| `nodgate connect` | Put your clients' MCP servers behind nodgate |
+| `nodgate connect --dry-run` | Show what `connect` would change |
+| `nodgate connect --hooks` | Also cover Claude Code's own tools |
+| `nodgate connect --client claude-code` | Only this client (`claude-code`, `claude-desktop`, `cursor`) |
 | `nodgate disconnect` | Undo `connect` |
-| `nodgate start [--shared] [--config <path>]` | Run the gateway (your client runs this for you) |
-| `nodgate status` / `nodgate stop` | Show or stop the running gateway |
-| `nodgate login <server>` | Sign in to a remote server that uses OAuth |
-| `nodgate suggest [--apply <n\|all>] [--json]` | Rules suggested by the answers you keep giving |
-| `nodgate simulate [--json]` | Test a proposed policy against recorded history |
-| `nodgate export` | Audit log as JSONL on stdout |
+| `nodgate status` | Show running gateways and the dashboard address |
+| `nodgate stop` | Stop the gateway; your client starts it again when it restarts |
+| `nodgate login <server>` | Sign in to a remote server |
+| `nodgate suggest` | Suggest rules from the answers you keep giving |
+| `nodgate suggest --apply <n>` | Add a suggested rule (a number, or `all`) |
+| `nodgate simulate --config <file>` | Replay your history against a proposed config |
+| `nodgate export` | Print the log as JSONL |
+| `nodgate start` | Run the gateway (your client does this for you) |
 
-Commands that take `--config` use `./nodgate.yaml` if there is one, otherwise `~/.nodgate/nodgate.yaml`.
+`suggest` and `simulate` also take `--json`. `start`, `login`, `suggest`, `simulate` and `export` read `./nodgate.yaml` if there is one, otherwise `~/.nodgate/nodgate.yaml`; `--config <file>` picks another. `nodgate help <command>` lists every option.
+
+## Threat model, honestly
+
+**✅ What it stops**
+
+- MCP servers doing destructive or out-of-scope things unasked
+- Credentials leaving through tool arguments
+- Runaway call rates
+- Known prompt-injection phrases reaching your agent unseen, in tool replies, resources and prompts
+- Known tool-poisoning tricks, and silent changes to a tool you already use (in `block` mode; `warn` only tells you)
+
+**❌ What it does not stop**
+
+- An attack worded to get past pattern matching ([see the numbers](#benchmarks))
+- A malicious server misusing access you allowed. Give risky servers `approve`, not `allow`
+- Anything your agent does outside MCP and outside the Claude Code hook
+- Risky combinations: each call is judged alone, so "read something untrusted, then send data out" is not noticed yet
+- Hidden instructions in the descriptions of prompts and resources, which are not vetted the way tools are
+
+**Good to know**
+
+- **Everything listens on `127.0.0.1` only.** The dashboard rejects requests from other sites, and the gateway needs a token that only your user account can read. Software already running under your account could read it too.
+- **"Read-only" is judged by name.** A server can call a destructive tool `get_something`. Delete that starter rule for servers you do not trust.
+- **The log redacts secrets it recognizes.**
 
 ## Development
 
 ```bash
 npm install
-npm test          # unit + integration
+npm test             # unit and integration tests
 npm run build
-npm run test:e2e  # real processes end to end
-npm run bench     # score the injection scanner on public benchmarks
+npm run test:e2e     # real processes, end to end
+npm run bench        # score the injection scanner
 ```
 
-`ARCHITECTURE.md` walks through every file. MIT license. Node >= 22.13.
+[ARCHITECTURE.md](ARCHITECTURE.md) walks through every file.
+
+## License
+
+[MIT](LICENSE)

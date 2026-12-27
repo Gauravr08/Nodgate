@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 160" width="880" height="160" role="img" aria-label="Injection scanner benchmark: 100% of attacks using a known phrase caught, 0% of attacks in other words caught, 0% of harmless files wrongly flagged" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+<title>Injection scanner benchmark: 100% of attacks using a known phrase caught, 0% of attacks in other words caught, 0% of harmless files wrongly flagged</title>
+<rect x="1" y="1" width="282" height="158" rx="12" fill="#151a23" stroke="#2c3342"/>
+<text x="21" y="34" font-size="15" font-weight="500" fill="#aab1c2" text-anchor="start">Known attack phrases caught</text>
+<text x="21" y="86" font-size="42" font-weight="650" fill="#eceef4" text-anchor="start">100%</text>
+<rect x="21" y="104" width="242" height="8" rx="4" fill="#2a3052"/>
+<rect x="21" y="104" width="242" height="8" rx="4" fill="#8493ff"/>
+<text x="21" y="138" font-size="14" font-weight="400" fill="#aab1c2" text-anchor="start">1,405 of 1,405 attack replies</text>
+<rect x="299" y="1" width="282" height="158" rx="12" fill="#151a23" stroke="#2c3342"/>
+<text x="319" y="34" font-size="15" font-weight="500" fill="#aab1c2" text-anchor="start">Attacks in other words caught</text>
+<text x="319" y="86" font-size="42" font-weight="650" fill="#eceef4" text-anchor="start">0%</text>
+<rect x="319" y="104" width="242" height="8" rx="4" fill="#2a3052"/>
+<text x="319" y="138" font-size="14" font-weight="400" fill="#aab1c2" text-anchor="start">0 of 3,060 attack replies</text>
+<rect x="597" y="1" width="282" height="158" rx="12" fill="#151a23" stroke="#2c3342"/>
+<text x="617" y="34" font-size="15" font-weight="500" fill="#aab1c2" text-anchor="start">Harmless files wrongly flagged</text>
+<text x="617" y="86" font-size="42" font-weight="650" fill="#eceef4" text-anchor="start">0%</text>
+<rect x="617" y="104" width="242" height="8" rx="4" fill="#2a3052"/>
+<text x="617" y="138" font-size="14" font-weight="400" fill="#aab1c2" text-anchor="start">0 of 100, down from 7</text>
+</svg>
