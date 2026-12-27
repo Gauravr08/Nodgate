@@ -75,10 +75,15 @@ been run inside the product they are for.
   warning is hidden, but its API could change in a later Node.
 
 ## Security hardening (defense-in-depth; not current holes)
-- **Scanner accuracy is unmeasured.** The secret, injection and tool-definition
-  detectors are regex heuristics with no detection or false-positive rate behind
-  them. Run them against a public benchmark (AgentDojo, InjecAgent) and tune from
-  the numbers. This is the next piece of work.
+- **The injection scanner misses attacks worded as ordinary requests.** `npm run
+  bench` puts it at 100% on known phrases and 0% on everything else. More phrases
+  would only fit the benchmark; an optional model as a second opinion is the next
+  piece of work, scored the same way.
+- **Base64 text is flagged only when it contains a known phrase.** Before, any run of
+  200 characters was. An ordinary-sounding instruction in base64 now passes, as it
+  would in plain text.
+- **The secret and tool-definition scanners are unmeasured.** The benchmark covers
+  replies only.
 - **Each call is judged alone.** There is no session memory, so nodgate cannot
   notice "read untrusted content, then called something that can send data out".
 - **Prompt and resource descriptions are not vetted.** The tool guard pins and

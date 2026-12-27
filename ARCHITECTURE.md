@@ -161,7 +161,14 @@ Heuristic detectors. Honest about being heuristics (see the README threat model)
 - **`injection.ts`** — scans **inbound** results. `scanResult(result)`
   returns `injection:*` flags for known prompt-injection shapes: override phrases
   ("ignore previous instructions"), system-prompt-looking text, hidden HTML
-  comment instructions, zero-width Unicode, large base64 blobs, ANSI escapes.
+  comment instructions, ANSI escapes. Base64 and invisible characters are common in
+  harmless replies (pictures, signed links, emoji), so they are not flagged for
+  being there: base64 is decoded and invisible characters are removed, and what
+  that uncovers is checked for the same shapes. Ten invisible characters in a row
+  are flagged as a hidden message. Every step is linear in the size of the reply
+  and avoids unbounded regex matches, because the text can be hostile or many MB.
+  `bench/run.ts` (`npm run bench`) scores it on InjecAgent, AgentDojo and 200
+  READMEs; results are in `bench/README.md`.
 - **`tools.ts`** — scans **tool definitions**. `scanToolDefinition(tool)` runs the
   injection patterns over the description and parameter docs and adds two
   tool-poisoning ones: `tool:hidden-instruction` (`<IMPORTANT>`-style tags, "do
@@ -541,7 +548,7 @@ current count; the real-process e2e runs only with `E2E=1`.
 | `engine.test.ts` | first-match-wins, args-phase secret escalation, result-phase, `decideCall` / `decideResult`. |
 | `simulate.test.ts` | replay under a proposed policy: unchanged/now-denied/now-allowed/now-approval, secret + injection escalation, report format. |
 | `secrets.test.ts` | each secret flag fires; path boundary; unserializable guard. |
-| `injection.test.ts` | each injection flag fires; quiet on normal text. |
+| `injection.test.ts` | each injection flag fires; hidden text is uncovered; quiet on emoji, links and pictures; hostile and very large input stays fast. |
 | `toolguard.test.ts` | tool-definition scanning and fingerprints; pin on first use, poisoned and changed tools, warn/block/off, trust; the gateway hiding a poisoned tool. |
 | `explain.test.ts` | plain-English wording for rules, flags, every kind of outcome, block messages and approval cards. |
 | `audit.test.ts` | insert/query/redaction/rate-count/purge. |

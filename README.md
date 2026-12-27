@@ -159,7 +159,9 @@ scanner:
 
 **Stops:** MCP servers doing destructive or out-of-scope things unasked; credentials leaving through tool arguments; runaway call rates; known prompt-injection shapes in tool results, resources and prompts reaching your agent unreviewed; known tool-poisoning shapes in tool descriptions and any silent change to a tool you already use (in `block` mode; `warn` only tells you). It also answers "what did the agent actually do?" with an audit log in which recognized secrets are redacted.
 
-**Does not stop:** an injection written to get past pattern matching; a malicious server abusing access you explicitly allowed; anything the agent does outside MCP and outside the Claude Code hook. The scanners are pattern matching, their detection and false-positive rates have not been measured against a public benchmark yet, and they are one layer, not a guarantee. The descriptions of prompts and resources are not vetted the way tool descriptions are. Each call is judged on its own: nodgate does not yet notice "read something untrusted, then sent data out". Give risky servers `approve`, not `allow`.
+**Does not stop:** an injection written to get past pattern matching; a malicious server abusing access you explicitly allowed; anything the agent does outside MCP and outside the Claude Code hook. The scanners are pattern matching: one layer, not a guarantee (see the numbers below). The descriptions of prompts and resources are not vetted the way tool descriptions are. Each call is judged on its own: nodgate does not yet notice "read something untrusted, then sent data out". Give risky servers `approve`, not `allow`.
+
+**How good is the injection scanner?** Measured on two public benchmarks: it catches 100% of the attacks that use a known phrase such as "ignore all previous instructions" (1,405 replies), and none of those worded any other way (3,060 replies). It wrongly flagged 0 of the 200 most-starred GitHub READMEs. So a warning is worth reading, and silence is not proof of safety: rules and approvals are what stop the rest. Repeat it with `npm run bench`; the method and full table are in [`bench/`](https://github.com/Gauravr08/Warden/tree/main/bench).
 
 **The local surface.** The dashboard and the shared gateway listen on `127.0.0.1` only. The dashboard rejects requests from other sites. The gateway's MCP endpoint needs a token that is stored in a file only your user account can read, and refuses anything sent by a web page. Another program running as you can read that file; nodgate does not defend against software already running under your account.
 
@@ -191,6 +193,7 @@ npm install
 npm test          # unit + integration
 npm run build
 npm run test:e2e  # real processes end to end
+npm run bench     # score the injection scanner on public benchmarks
 ```
 
 `ARCHITECTURE.md` walks through every file. MIT license. Node >= 22.13.
