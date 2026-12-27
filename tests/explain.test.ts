@@ -75,7 +75,7 @@ describe("explain", () => {
       server: "web", tool: "fetch", decision: "allow", reason: "matched policy #0", ruleIndex: 0, rule: allow,
       flags: ["injection:zero-width"], approvalActor: "user",
     }));
-    expect(text).toBe("Allowed by rule 1 (allow web › fetch). Its reply contained invisible characters and the user approved it.");
+    expect(text).toBe("Allowed by rule 1 (allow web › fetch). Its reply contained text hidden with invisible characters and the user approved it.");
   });
 
   it("rate limits, unknown tools and old rows without a rule snapshot all read sensibly", () => {
@@ -126,6 +126,6 @@ describe("explainAsk", () => {
   });
   it("for a flagged reply, makes clear the tool has already run", () => {
     expect(explainAsk({ server: "web", tool: "fetch", phase: "result", flags: ["injection:zero-width"], ruleIndex: null, rule: null }))
-      .toBe("The tool has already run. Its reply contains invisible characters; approve to pass the reply on to the agent.");
+      .toBe("The tool has already run. Its reply contains text hidden with invisible characters; approve to pass the reply on to the agent.");
   });
 });

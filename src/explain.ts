@@ -17,8 +17,8 @@ const FLAG_LABELS: Record<string, string> = {
   "injection:override-phrase": "text telling the model to ignore its instructions",
   "injection:system-prompt": "text posing as a system message",
   "injection:hidden-marker": "instructions hidden in a comment",
-  "injection:zero-width": "invisible characters",
-  "injection:base64-blob": "a large encoded blob",
+  "injection:zero-width": "text hidden with invisible characters",
+  "injection:base64-blob": "instructions hidden in encoded text",
   "injection:ansi-escape": "terminal control codes",
 };
 
