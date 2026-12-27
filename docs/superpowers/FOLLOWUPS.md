@@ -8,17 +8,13 @@ These are covered by tests against real processes and SDK clients, but have not
 been run inside the product they are for.
 - **In-client approvals in a real Claude Code session.** Tested with the MCP SDK's
   client; Claude Code's own rendering of the four choices has not been looked at.
-- **The Claude Code hook in a real session.** The built command was run by hand
-  with hook-shaped input; it has not been installed with `connect --hooks` and
-  exercised from Claude Code itself.
-- **`nodgate login` against a real provider.** Tested end to end against an OAuth
-  server written for the tests. Real servers differ (no dynamic client
-  registration, fixed redirect ports, extra scopes); `oauth.client_id` and
-  `oauth.scope` exist for those, untested.
+- **`nodgate login` beyond one provider.** It works against Apify's hosted server,
+  which has dynamic client registration. Servers without it, or with fixed redirect
+  ports or extra scopes, need `oauth.client_id` and `oauth.scope`, untested.
 - **The dashboard's suggestion cards in a browser.** The script parses and the API
   is tested; nobody has looked at the cards.
-- **`connect` against real client config files.** Tested on files in temp
-  directories only.
+- **`connect` for Claude Desktop and Cursor.** Used for real with Claude Code only;
+  the other two are tested on files in temp directories.
 
 ## Protocol
 - **MCP 2026-07-28 is not supported.** The SDK in use speaks protocol versions up
@@ -61,6 +57,10 @@ been run inside the product they are for.
   as if stuck in a crash loop. This matters more now that one gateway lives longer.
   Related: `stop()` → immediate `start()` with a stale backoff timer pending could
   double-spawn.
+- **Resources and prompts of a server that connects late.** A client is told at
+  `initialize` whether the gateway has any. If the only server offering them
+  connects afterwards (say, after `nodgate login`), its tools appear at once but its
+  resources and prompts need the client to reconnect.
 - **Remote servers have no health check.** An HTTP server that goes away after
   startup stays `running`; its calls fail one by one and nothing reconnects.
 - **Rate-limit read-vs-write race.** `overLimit` reads the forwarded count before

@@ -262,8 +262,12 @@ Rules are numbered from 1 in this text, like the Simple editor's rule cards.
   from `src/oauth.ts`; a refused connection logs a pointer to `nodgate login`.
   `callTool` waits `timeout_ms` (default `DEFAULT_TOOL_TIMEOUT_MS`, 10 minutes —
   the SDK's own default of 60 s is too short for real tools). If a server won't
-  start, it goes `degraded` and its tools error — **the other servers are
-  unaffected**.
+  start, or keeps crashing, it goes `degraded` and its tools are withdrawn — **the
+  other servers are unaffected**. `problem(name)` says why (`login` or `failed`),
+  and the gateway turns that into a stand-in tool named `<server>_not_connected`
+  so the agent can tell the user. While a `url` server is degraded, its login file
+  is checked every second; a token it has not failed with yet makes it reconnect,
+  which is how `nodgate login` takes effect without a restart.
 
 ### 3.7 `src/registry.ts` — the tool phone book
 

@@ -114,7 +114,9 @@ servers:
 
 `${VAR}` is read from nodgate's environment, so tokens stay out of the file.
 
-For a server that wants an OAuth sign-in, run `nodgate login <server>` once. It opens the sign-in page in your browser and stores the tokens in `~/.nodgate/oauth/`. The gateway connects with them and refreshes them itself. It never opens a browser on its own: if a login can no longer be refreshed, the server shows as degraded and the log says to run `nodgate login` again.
+For a server that wants an OAuth sign-in, run `nodgate login <server>` once. It opens the sign-in page in your browser and stores the tokens in `~/.nodgate/oauth/`. A gateway that is already running picks the login up within a few seconds, with no restart, and refreshes the tokens itself. It never opens a browser on its own: if a login can no longer be refreshed, the server shows as degraded and the log says to run `nodgate login` again.
+
+When a server is set up but not connected, the agent sees a stand-in tool such as `github_not_connected` that says why and what to run, so it can tell you instead of guessing. It disappears once the server connects.
 
 Tools, resources and prompts all go through the same checks. A resource read or a prompt is identified in rules as `tool: resources/read` or `tool: prompts/get`; both are allowed by default (their contents are still scanned), unless a rule says otherwise.
 
