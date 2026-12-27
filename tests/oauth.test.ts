@@ -246,4 +246,31 @@ describe("gateway connection to an OAuth server", () => {
     expect(again.state("api")).toBe("running");
     await again.stop();
   }, 30000);
+
+  it("connects by itself once someone logs in", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const mgr = new DownstreamManager(servers());
+    await mgr.start();
+    expect(mgr.problem("api")).toBe("login");
+    await login();
+    await vi.waitFor(() => expect(mgr.state("api")).toBe("running"), { timeout: 5000 });
+    expect(mgr.problem("api")).toBeUndefined();
+    expect(await whoami(mgr)).toContain("token at-1");
+    await mgr.stop();
+    err.mockRestore();
+  }, 30000);
+
+  it("tries a login once, not over and over, when the server still refuses it", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const mgr = new DownstreamManager(servers());
+    await mgr.start();
+    await login();
+    fx.revokeEverything(); // the login on file is already worthless
+    await new Promise((r) => setTimeout(r, 3500));
+    expect(mgr.state("api")).toBe("degraded");
+    const failures = err.mock.calls.filter((c) => String(c[0]).includes("failed to start api"));
+    expect(failures).toHaveLength(2); // at startup, and once with the new login
+    await mgr.stop();
+    err.mockRestore();
+  }, 30000);
 });

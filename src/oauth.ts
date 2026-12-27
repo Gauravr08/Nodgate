@@ -36,6 +36,15 @@ export function hasLogin(serverUrl: string): boolean {
   return existsSync(oauthStorePath(serverUrl));
 }
 
+/** The access token on file for a server, if any: a new value means someone has just logged in. */
+export function storedAccessToken(serverUrl: string): string | undefined {
+  try {
+    return (JSON.parse(readFileSync(oauthStorePath(serverUrl), "utf8")) as Stored).tokens?.access_token;
+  } catch {
+    return undefined; // no login, or the file is being written right now
+  }
+}
+
 export interface OAuthOptions {
   /** A client id registered with the server by hand, for servers without dynamic registration. */
   clientId?: string;
@@ -246,7 +255,7 @@ export async function runLogin(opts: LoginOptions): Promise<boolean> {
     if ((await auth(provider, { serverUrl: server.url, authorizationCode: reply.code, scope })) !== "AUTHORIZED") {
       throw new Error("the server did not accept the sign-in");
     }
-    log(`${opts.server}: signed in. Restart your client (or the gateway) to connect with the new login`);
+    log(`${opts.server}: signed in. A running gateway connects with the new login by itself in a few seconds`);
     return true;
   } catch (e) {
     log(`${opts.server}: sign-in failed: ${(e as Error).message}`);

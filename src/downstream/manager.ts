@@ -18,12 +18,16 @@ import {
 import type { ServerConfig } from "../config/schema.js";
 import { VERSION } from "../version.js";
 import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
-import { FileOAuthProvider, hasLogin, oauthStorePath } from "../oauth.js";
+import { FileOAuthProvider, hasLogin, oauthStorePath, storedAccessToken } from "../oauth.js";
 
 export type ServerState = "starting" | "running" | "degraded" | "stopped";
 
+/** Why a server is degraded: it wants a login, or it could not be started or kept running. */
+export type ServerProblem = "login" | "failed";
+
 const MAX_RESTARTS = 3;
 const MAX_PAGES = 50;
+const LOGIN_CHECK_MS = 1_000;
 
 // The MCP SDK gives up on a request after 60 s. Real tools (scrapers, builds, long
 // queries) run longer, so nodgate waits 10 minutes unless a server sets `timeout_ms`.
@@ -49,17 +53,29 @@ function makeTransport(name: string, cfg: ServerConfig): Transport {
   });
 }
 
-/** A remote server that turned us away most likely wants a login: say how, once. */
+/** A remote server that turned us away most likely wants a login, unless it was given a token by hand. */
+function wantsLogin(cfg: ServerConfig, e: Error): boolean {
+  if (cfg.url === undefined || cfg.headers?.Authorization !== undefined) return false;
+  return (
+    e instanceof UnauthorizedError ||
+    (e as { code?: unknown }).code === 401 ||
+    /\b401\b|unauthorized|nodgate login/i.test(e.message)
+  );
+}
+
+/** Says how to log in, once: an error raised by our own OAuth provider already does. */
 function loginHint(name: string, cfg: ServerConfig, e: Error): string {
-  if (cfg.url === undefined || /nodgate login/.test(e.message)) return "";
-  const refused = e instanceof UnauthorizedError || (e as { code?: unknown }).code === 401 || /\b401\b|unauthorized/i.test(e.message);
-  return refused && cfg.headers?.Authorization === undefined ? `. If it needs a login, run \`nodgate login ${name}\`` : "";
+  return wantsLogin(cfg, e) && !/nodgate login/.test(e.message) ? `. If it needs a login, run \`nodgate login ${name}\`` : "";
 }
 
 export class DownstreamManager extends EventEmitter {
   private clients = new Map<string, Client>();
   private states = new Map<string, ServerState>();
   private restartCounts = new Map<string, number>();
+  private problems = new Map<string, ServerProblem>();
+  /** The access token each degraded remote server last failed with, so only a new login is tried. */
+  private failedWith = new Map<string, string | undefined>();
+  private loginTimer: NodeJS.Timeout | undefined;
   private stopping = false;
 
   constructor(private servers: Record<string, ServerConfig>) {
@@ -74,6 +90,11 @@ export class DownstreamManager extends EventEmitter {
     return this.states.get(name) ?? "stopped";
   }
 
+  /** Why a server is not available; undefined unless it is degraded. */
+  problem(name: string): ServerProblem | undefined {
+    return this.state(name) === "degraded" ? (this.problems.get(name) ?? "failed") : undefined;
+  }
+
   async start(): Promise<void> {
     this.stopping = false;
     await Promise.all(
@@ -82,8 +103,7 @@ export class DownstreamManager extends EventEmitter {
         try {
           await this.startOne(name);
         } catch (e) {
-          console.error(`[nodgate] failed to start ${name}: ${(e as Error).message}${loginHint(name, this.servers[name], e as Error)}`);
-          this.setState(name, "degraded");
+          this.startFailed(name, e as Error);
         }
       }),
     );
@@ -91,6 +111,8 @@ export class DownstreamManager extends EventEmitter {
 
   async stop(): Promise<void> {
     this.stopping = true;
+    clearInterval(this.loginTimer);
+    this.loginTimer = undefined;
     await Promise.all([...this.clients.values()].map((c) => c.close().catch(() => {})));
     this.clients.clear();
     for (const n of this.serverNames()) this.setState(n, "stopped");
@@ -176,12 +198,52 @@ export class DownstreamManager extends EventEmitter {
     this.emit("stateChanged", { server: name, state });
   }
 
+  private startFailed(name: string, e: Error): void {
+    console.error(`[nodgate] failed to start ${name}: ${e.message}${loginHint(name, this.servers[name], e)}`);
+    this.degrade(name, wantsLogin(this.servers[name], e) ? "login" : "failed");
+  }
+
+  /** Gives up on a server for now. Its tools are withdrawn, and a remote one is watched for a login. */
+  private degrade(name: string, problem: ServerProblem): void {
+    if (this.stopping) return;
+    this.problems.set(name, problem);
+    this.setState(name, "degraded");
+    this.emit("toolsChanged", name);
+    const url = this.servers[name].url;
+    if (url === undefined) return;
+    this.failedWith.set(name, storedAccessToken(url));
+    this.loginTimer ??= setInterval(() => this.checkLogins(), LOGIN_CHECK_MS).unref();
+  }
+
+  /**
+   * `nodgate login` runs in another process and only leaves a file behind. Picking it
+   * up here means a login takes effect without restarting the gateway or the client.
+   * A server is retried only when its token differs from the one it failed with: a
+   * failed attempt can refresh the token itself, and must not trigger the next one.
+   */
+  private checkLogins(): void {
+    const waiting = this.serverNames().filter((n) => this.servers[n].url !== undefined && this.state(n) === "degraded");
+    for (const name of waiting) {
+      const token = storedAccessToken(this.servers[name].url!);
+      if (token === undefined || token === this.failedWith.get(name)) continue;
+      this.restartCounts.set(name, 0);
+      this.startOne(name).then(
+        () => { if (this.state(name) === "running") console.error(`[nodgate] ${name} connected with the new login`); },
+        (e: Error) => this.startFailed(name, e),
+      );
+    }
+  }
+
   private async startOne(name: string): Promise<void> {
     const cfg = this.servers[name];
     this.setState(name, "starting");
     const transport = makeTransport(name, cfg);
     const client = new Client({ name: "nodgate", version: VERSION }, { capabilities: {} });
     await client.connect(transport);
+    if (this.stopping) {
+      await client.close().catch(() => {}); // stop() ran meanwhile and did not know about this one
+      return;
+    }
     client.onclose = () => {
       void this.handleExit(name);
     };
@@ -205,8 +267,8 @@ export class DownstreamManager extends EventEmitter {
     const count = (this.restartCounts.get(name) ?? 0) + 1;
     this.restartCounts.set(name, count);
     if (count > MAX_RESTARTS) {
-      this.setState(name, "degraded");
       console.error(`[nodgate] ${name} degraded after ${MAX_RESTARTS} restarts`);
+      this.degrade(name, "failed");
       return;
     }
     this.setState(name, "starting");
@@ -215,8 +277,7 @@ export class DownstreamManager extends EventEmitter {
     try {
       await this.startOne(name);
     } catch (e) {
-      console.error(`[nodgate] restart of ${name} failed: ${(e as Error).message}`);
-      this.setState(name, "degraded");
+      this.startFailed(name, e as Error);
     }
   }
 }

@@ -37,6 +37,7 @@ describe("DownstreamManager", () => {
     const mgr = new DownstreamManager({ bad: { command: process.execPath, args: ["no-such-file.mjs"], env: {} } });
     await mgr.start();
     await vi.waitFor(() => expect(mgr.state("bad")).toBe("degraded"), { timeout: 10000, interval: 100 });
+    expect(mgr.problem("bad")).toBe("failed");
     await mgr.stop();
   }, 15000);
 
