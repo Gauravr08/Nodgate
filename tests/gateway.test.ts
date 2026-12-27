@@ -76,6 +76,43 @@ describe("Gateway", () => {
     expect(audit.query()[0]).toMatchObject({ decision: "allow", forwarded: true, tool: "echo" });
   });
 
+  it("tells the agent about a server that is set up but not connected", async () => {
+    const problems: Record<string, "login" | "failed" | undefined> = { "my api": "login", broken: "failed" };
+    const gw = makeGateway(makeConfig(), stubDownstream({
+      serverNames: () => ["echo", "my api", "broken"],
+      state: (n) => (problems[n] ? "degraded" : "running"),
+      problem: (n) => problems[n],
+    }));
+    await gw.refreshTools();
+    const client = await connect(gw);
+    const tools = (await client.listTools()).tools;
+    expect(tools.map((t) => t.name)).toEqual(["echo", "danger", "tainted", "my_api_not_connected", "broken_not_connected"]);
+    expect(tools[3].description).toContain("run `nodgate login my api`");
+    expect(tools[4].description).toContain("could not be started");
+
+    // calling the stand-in repeats the message; it reaches no server and is not a policy decision
+    const res = (await client.callTool({ name: "my_api_not_connected", arguments: {} })) as CallToolResult;
+    expect(res.isError).toBe(true);
+    expect(JSON.stringify(res.content)).toContain("nodgate login my api");
+    expect(audit.query()).toHaveLength(0);
+
+    problems["my api"] = undefined; // connected now: the notice is gone
+    expect((await client.listTools()).tools.map((t) => t.name)).not.toContain("my_api_not_connected");
+  });
+
+  it("does not let a notice hide a real tool of the same name", async () => {
+    const gw = makeGateway(makeConfig({ defaults: { action: "allow" } }), stubDownstream({
+      serverNames: () => ["echo", "x"],
+      state: (n) => (n === "x" ? "degraded" : "running"),
+      problem: (n) => (n === "x" ? "failed" : undefined),
+      listTools: async () => [tool("x_not_connected")],
+    }));
+    await gw.refreshTools();
+    const client = await connect(gw);
+    expect((await client.listTools()).tools).toHaveLength(1);
+    expect(JSON.stringify(await gw.callTool("x_not_connected", {}))).toContain("ok:x_not_connected");
+  });
+
   it("denies per policy with exact copy and audits", async () => {
     const gw = makeGateway();
     await gw.refreshTools();

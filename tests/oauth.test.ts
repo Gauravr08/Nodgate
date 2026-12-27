@@ -5,11 +5,15 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { DownstreamManager } from "../src/downstream/manager.js";
 import { loadConfig } from "../src/config/load.js";
 import { oauthStorePath, runLogin } from "../src/oauth.js";
+import { runBridge, runDaemon } from "../src/cli/daemon.js";
 
 // A small OAuth authorization server and an MCP server that requires its tokens,
 // in one process. nodgate's side is the real thing: the SDK's discovery, client
@@ -272,5 +276,30 @@ describe("gateway connection to an OAuth server", () => {
     expect(failures).toHaveLength(2); // at startup, and once with the new login
     await mgr.stop();
     err.mockRestore();
+  }, 30000);
+
+  it("an open client is told to log in, then gets the tools without reconnecting", async () => {
+    writeFileSync(configPath, `servers:\n  api: { url: "${fx.url}" }\ndashboard: { port: 0 }\naudit: { db_path: ${JSON.stringify(path.join(dir, "a.db"))} }\n`);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const daemon = (await runDaemon(configPath, { idleMs: 60_000 }))!;
+    const [mine, theirs] = InMemoryTransport.createLinkedPair();
+    await runBridge(configPath, { stdio: theirs, launch: () => { throw new Error("a daemon is already running"); } });
+    const client = new Client({ name: "t", version: "0" }, { capabilities: {} });
+    let changed = 0;
+    client.setNotificationHandler(ToolListChangedNotificationSchema, () => { changed++; });
+    try {
+      await client.connect(mine);
+      const before = (await client.listTools()).tools;
+      expect(before.map((t) => t.name)).toEqual(["api_not_connected"]);
+      expect(before[0].description).toContain("nodgate login api");
+
+      await login();
+      await vi.waitFor(() => expect(changed).toBeGreaterThan(0), { timeout: 5000 });
+      expect((await client.listTools()).tools.map((t) => t.name)).toEqual(["whoami"]);
+    } finally {
+      await client.close();
+      await daemon.close();
+      err.mockRestore();
+    }
   }, 30000);
 });

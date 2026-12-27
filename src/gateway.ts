@@ -39,6 +39,8 @@ type ListEvent = "toolsChanged" | "resourcesChanged" | "promptsChanged";
 export interface GatewayDownstream {
   serverNames(): string[];
   state(name: string): string;
+  /** Why a server is unavailable; a downstream without this gives the agent no notice of it. */
+  problem?(name: string): "login" | "failed" | undefined;
   listTools(name: string): Promise<Tool[]>;
   callTool(name: string, tool: string, args: Record<string, unknown>): Promise<CallToolResult>;
   on(event: ListEvent, fn: (server: string) => void): unknown;
@@ -135,6 +137,24 @@ function askMessage(p: Pick<PendingApproval, "server" | "tool" | "args" | "phase
   return `nodgate: the agent wants to call ${target}.\n${p.why ?? ""}\nArguments: ${shown}`;
 }
 
+/**
+ * What the agent is told about a server that is set up but not connected. Without it
+ * the server's tools are just absent, and the agent guesses at the reason. Only our
+ * own words: the server's error text is untrusted and stays in the log.
+ */
+function notConnected(name: string, problem: "login" | "failed"): Tool {
+  const why = problem === "login"
+    ? `it needs a login. Ask the user to run \`nodgate login ${name}\` in a terminal; its tools then appear here by themselves.`
+    : "it could not be started. Ask the user to look in nodgate's log for the reason (~/.nodgate/daemon.log for a shared gateway), fix it, run `nodgate stop` and reconnect.";
+  return {
+    // The name carries the message too: some clients show the model only tool names at first.
+    name: `${name.replace(/[^A-Za-z0-9_-]/g, "_")}_not_connected`,
+    description: `The MCP server "${name}" is set up in nodgate but not connected, so none of its tools are available: ${why}`,
+    inputSchema: { type: "object", properties: {} },
+    annotations: { readOnlyHint: true },
+  };
+}
+
 /** A resource template (RFC 6570) as a pattern: every `{expression}` matches anything. */
 function templateRegex(uriTemplate: string): RegExp {
   const escaped = uriTemplate.split(/\{[^}]*\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
@@ -177,7 +197,9 @@ export class Gateway {
     if (offers("prompts")) capabilities.prompts = { listChanged: true };
 
     const server = new Server({ name: "nodgate", version: VERSION }, { capabilities });
-    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: this.deps.registry.list() }));
+    server.setRequestHandler(ListToolsRequestSchema, async () => ({
+      tools: [...this.deps.registry.list(), ...this.notices()],
+    }));
     const caller = (extra: { sendRequest: Server["request"] }): Caller => ({
       canAsk: () => server.getClientCapabilities()?.elicitation !== undefined,
       ask: extra.sendRequest,
@@ -247,9 +269,22 @@ export class Gateway {
     return true;
   }
 
+  /** One stand-in tool per server that is set up but not connected; a real tool of that name wins. */
+  private notices(): Tool[] {
+    const ds = this.deps.downstream;
+    return ds.serverNames().flatMap((name) => {
+      const problem = ds.problem?.(name);
+      if (problem === undefined) return [];
+      const notice = notConnected(name, problem);
+      return this.deps.registry.resolve(notice.name) ? [] : [notice];
+    });
+  }
+
   async callTool(exposedName: string, args: Record<string, unknown>, caller?: Caller): Promise<CallToolResult> {
     const route = this.deps.registry.resolve(exposedName);
     if (!route) {
+      const notice = this.notices().find((t) => t.name === exposedName);
+      if (notice) return errResult(notice.description!); // reaches no server, so there is nothing to judge or audit
       return errResult(this.block({
         server: "unknown", tool: exposedName, args, decision: "deny", ruleIndex: null, rule: null,
         reason: `unknown tool ${exposedName}`, policyDecision: null, flags: [], forwarded: false,
