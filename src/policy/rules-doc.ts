@@ -41,9 +41,12 @@ export function applyRulesToText(currentText: string, input: unknown): string {
   else doc.delete("limits");
   if (rules.allowed_roots.length) doc.setIn(["scanner", "allowed_roots"], rules.allowed_roots);
   else {
-    doc.deleteIn(["scanner", "allowed_roots"]);
+    // Most configs have no scanner section, and deleting inside a missing one throws.
     const sc = doc.get("scanner", true);
-    if (isMap(sc) && sc.items.length === 0) doc.delete("scanner");
+    if (isMap(sc)) {
+      sc.delete("allowed_roots");
+      if (sc.items.length === 0) doc.delete("scanner");
+    }
   }
   // The yaml lib normalizes flow collections; follow the file's existing style.
   const bare = currentText.replace(/[$][{]/g, "");

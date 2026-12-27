@@ -55,6 +55,14 @@ describe("rules-doc", () => {
     expect(out).not.toContain("allowed_roots");
   });
 
+  it("saves a config that has no scanner section", () => {
+    const text = "servers: {}\npolicies: []\n";
+    const rules = { ...rulesFromText(text), policies: [{ match: { server: "echo" }, action: "deny" as const }] };
+    const out = applyRulesToText(text, rules);
+    expect(rulesFromText(out)).toEqual(rules);
+    expect(out).not.toContain("scanner");
+  });
+
   it("adds sections to a minimal file", () => {
     const out = applyRulesToText("", {
       defaults: { action: "allow" },
