@@ -6,8 +6,11 @@ export const DASHBOARD_HTML = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>nodgate</title>
+<meta name="description" content="Local security gateway dashboard for inspecting MCP tool calls, approving requests, and managing policy rules.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%276%27 fill=%27%2318181b%27/%3E%3Cg transform=%27translate(3 3) scale(0.75)%27%3E%3Cpath d=%27M3.5 5.5A1.5 1.5 0 0 1 5 4h4.5v4.5L6 12l3.5 3.5V20H5a1.5 1.5 0 0 1-1.5-1.5v-13z%27 fill=%27%23fafafa%27/%3E%3Cpath d=%27M20.5 5.5A1.5 1.5 0 0 0 19 4h-4.5v4.5L18 12l-3.5 3.5V20H19a1.5 1.5 0 0 0 1.5-1.5v-13z%27 fill=%27%23fafafa%27/%3E%3Cpath d=%27M12 8.7 15.3 12 12 15.3 8.7 12Z%27 fill=%27%2322c55e%27/%3E%3C/g%3E%3C/svg%3E">
 <style>
+  /* Hallmark · checked: 2026-12-28 · genre: modern-minimal · shape: app screen
+   * floor: 0 FAIL · fixed: 23 (10a, 20, 34, 39a, 40, 48, 56, 63, 64, 67) · built: the project · redesign: polish · v2.0.0 */
   /* ---- Precision Monochrome tokens: dark default, light via prefers-color-scheme or data-theme ---- */
   :root {
     color-scheme: dark;
@@ -26,6 +29,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     --accent-subtle: rgba(250,250,250,.08);
     --ok: #34d399;
     --ok-solid: #22c55e;
+    --on-ok: #052e16;
     --ok-subtle: rgba(34,197,94,.11);
     --ok-border: rgba(34,197,94,.28);
     --warn: #fbbf24;
@@ -38,6 +42,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     --bad-border: rgba(239,68,68,.30);
     --code-bg: #0c0c0e;
     --backdrop: rgba(0,0,0,.55);
+    --shadow-seg: 0 1px 2px rgba(0,0,0,.18), inset 0 0 0 1px var(--border);
     --shadow-float: 0 12px 36px rgba(0,0,0,.48), 0 0 0 1px var(--border);
     --shadow-pop: 0 8px 24px rgba(0,0,0,.42), 0 0 0 1px var(--border-strong);
     --r-1: 5px;
@@ -78,7 +83,8 @@ export const DASHBOARD_HTML = `<!doctype html>
       --bad-border: rgba(220,38,38,.26);
       --code-bg: #f6f6f7;
       --backdrop: rgba(17,17,19,.24);
-      --shadow-float: 0 12px 32px rgba(0,0,0,.12), 0 0 0 1px var(--border);
+      --shadow-seg: 0 1px 2px rgba(0,0,0,.08), inset 0 0 0 1px var(--border);
+    --shadow-float: 0 12px 32px rgba(0,0,0,.12), 0 0 0 1px var(--border);
       --shadow-pop: 0 8px 24px rgba(0,0,0,.10), 0 0 0 1px var(--border-strong);
     }
   }
@@ -98,7 +104,8 @@ export const DASHBOARD_HTML = `<!doctype html>
     --on-accent: #fafafa;
     --accent-subtle: rgba(24,24,27,.06);
     --ok: #15803d;
-    --ok-solid: #16a34a;
+    --ok-solid: #15803d;
+    --on-ok: #ffffff;
     --ok-subtle: rgba(22,163,74,.08);
     --ok-border: rgba(22,163,74,.26);
     --warn: #b45309;
@@ -111,19 +118,20 @@ export const DASHBOARD_HTML = `<!doctype html>
     --bad-border: rgba(220,38,38,.26);
     --code-bg: #f6f6f7;
     --backdrop: rgba(17,17,19,.24);
+    --shadow-seg: 0 1px 2px rgba(0,0,0,.08), inset 0 0 0 1px var(--border);
     --shadow-float: 0 12px 32px rgba(0,0,0,.12), 0 0 0 1px var(--border);
     --shadow-pop: 0 8px 24px rgba(0,0,0,.10), 0 0 0 1px var(--border-strong);
   }
 
   *, *::before, *::after { box-sizing: border-box; }
-  html, body { height: 100%; }
+  html, body { height: 100%; overflow-x: clip; }
   body {
     margin: 0;
     background: var(--bg-0);
     color: var(--text);
     font: 13px/1.5 var(--sans);
     -webkit-font-smoothing: antialiased;
-    overflow: hidden;
+    overflow-y: hidden;
   }
   button, input, select, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
@@ -141,7 +149,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     display: grid;
     grid-template-columns: var(--rail-w) minmax(0, 1fr);
     height: 100vh;
-    width: 100vw;
+    width: 100%;
   }
 
   .rail {
@@ -176,22 +184,20 @@ export const DASHBOARD_HTML = `<!doctype html>
   .brand-mark svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
   .brand-tag {
     margin-left: auto;
-    font-size: 10px;
-    font-family: var(--mono);
+    font-size: 11px;
+    font-family: var(--sans);
     color: var(--text-3);
     border: 1px solid var(--border);
     border-radius: 4px;
-    padding: 1px 5px;
-    line-height: 14px;
+    padding: 0 4px;
+    line-height: 16px;
   }
 
   .nav-group {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: .07em;
-    text-transform: uppercase;
+    font-size: 11.5px;
+    font-weight: 500;
     color: var(--text-3);
-    padding: 0 8px 6px;
+    padding: 0 8px 4px;
   }
   .nav {
     display: flex;
@@ -435,14 +441,19 @@ export const DASHBOARD_HTML = `<!doctype html>
     border-color: var(--accent);
     color: var(--on-accent);
   }
-  .btn.primary:hover:not(:disabled) { opacity: .88; background: var(--accent); border-color: var(--accent); }
+  .btn:disabled {
+    background: var(--bg-2);
+    border-color: var(--border);
+    color: var(--text-3);
+    cursor: not-allowed;
+    opacity: .7;
+  }
+  .btn.primary:hover:not(:disabled) { filter: brightness(0.9); background: var(--accent); border-color: var(--accent); }
   .btn.success {
     background: var(--ok-solid);
     border-color: var(--ok-solid);
-    color: #052e16;
+    color: var(--on-ok);
   }
-  :root[data-theme="light"] .btn.success { color: #ffffff; }
-  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .btn.success { color: #ffffff; } }
   .btn.success:hover:not(:disabled) { filter: brightness(1.06); }
   .btn.danger-outline {
     background: transparent;
@@ -515,22 +526,21 @@ export const DASHBOARD_HTML = `<!doctype html>
   .seg button[aria-pressed="true"], .seg button[aria-selected="true"] {
     background: var(--bg-1);
     color: var(--text);
-    box-shadow: 0 1px 2px rgba(0,0,0,.18), inset 0 0 0 1px var(--border);
+    box-shadow: var(--shadow-seg);
   }
 
   .field, .search {
     height: 30px;
-    padding: 0 9px;
+    padding: 0 8px;
     border: 1px solid var(--border);
     border-radius: var(--r-1);
     background: var(--bg-1);
     color: var(--text);
     font-size: 12.5px;
-    outline: none;
     transition: border-color var(--ease), background var(--ease);
   }
   .field:hover, .search:hover { border-color: var(--border-strong); }
-  .field:focus, .search:focus { border-color: var(--text-3); }
+  .field:focus-visible, .search:focus-visible { outline: 1.5px solid var(--text); outline-offset: 0; }
   .field[aria-invalid="true"] { border-color: var(--bad-solid); }
   .search { width: 250px; padding-left: 29px; }
   .search-wrap { position: relative; display: inline-flex; align-items: center; }
@@ -579,8 +589,9 @@ export const DASHBOARD_HTML = `<!doctype html>
     height: 19px;
     padding: 0 6px;
     border-radius: 4px;
-    font-family: var(--mono);
-    font-size: 10.5px;
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 500;
     color: var(--text-2);
     background: var(--bg-2);
     border: 1px solid var(--border);
@@ -621,10 +632,10 @@ export const DASHBOARD_HTML = `<!doctype html>
   }
   .copy-btn:hover { opacity: 1; color: var(--text); border-color: var(--border-strong); }
 
-  /* ---- telemetry strip (Live view) ---- */
+  /* ---- telemetry strip (Home view) ---- */
   .telemetry {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(220px, 1.45fr);
+    grid-template-columns: repeat(4, minmax(0, .85fr)) minmax(280px, 1.85fr);
     background: var(--bg-1);
     border: 1px solid var(--border);
     border-radius: var(--r-2);
@@ -639,15 +650,22 @@ export const DASHBOARD_HTML = `<!doctype html>
     min-width: 0;
   }
   .metric:last-child { border-right: 0; }
+  button.metric {
+    background: transparent;
+    border-top: 0;
+    border-bottom: 0;
+    border-left: 0;
+    text-align: left;
+    transition: background var(--ease);
+  }
+  button.metric:hover { background: var(--bg-2); }
   .metric-k {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 11px;
+    gap: 8px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--text-3);
-    text-transform: uppercase;
-    letter-spacing: .05em;
   }
   .metric-k .dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
   .metric-k .dot.ok { background: var(--ok-solid); }
@@ -669,19 +687,57 @@ export const DASHBOARD_HTML = `<!doctype html>
   .ratio-bar {
     display: flex;
     width: 100%;
-    height: 4px;
+    height: 5px;
     border-radius: 99px;
     overflow: hidden;
     background: var(--bg-2);
     gap: 1px;
-    margin-top: 2px;
+    margin-top: 4px;
   }
   .ratio-bar .seg-ok { background: var(--ok-solid); }
   .ratio-bar .seg-bad { background: var(--bad-solid); }
   .ratio-bar .seg-warn { background: var(--warn-solid); }
   .ratio-bar .seg-info { background: var(--text-3); opacity: .45; }
 
-  .spark-svg { width: 100%; height: 32px; display: block; margin-top: 2px; }
+  .spark-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .spark-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .spark-legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .spark-legend i { width: 6px; height: 6px; border-radius: 2px; display: inline-block; }
+  .spark-legend i.ok { background: var(--ok-solid); }
+  .spark-legend i.bad { background: var(--bad-solid); }
+  .spark-legend i.warn { background: var(--warn-solid); }
+  .spark-svg { width: 100%; height: 48px; display: block; margin-top: 2px; }
+  .spark-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .queue-more {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: var(--r-2);
+    background: var(--bg-1);
+    border: 1px dashed var(--border-strong);
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
 
   /* ---- sections ---- */
   .section { display: flex; flex-direction: column; gap: 10px; }
@@ -693,14 +749,12 @@ export const DASHBOARD_HTML = `<!doctype html>
   }
   .section-title {
     margin: 0;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
-    letter-spacing: .04em;
-    text-transform: uppercase;
-    color: var(--text-2);
+    color: var(--text);
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
   }
   .count {
     font-family: var(--mono);
@@ -758,7 +812,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     background: var(--bg-2);
     overflow: hidden;
   }
-  .wait-fill { height: 100%; background: var(--warn-solid); transition: width 900ms linear; }
+  .wait-fill { height: 100%; width: 100%; background: var(--warn-solid); transform-origin: left; transition: transform 900ms linear; }
   .pcard-why { font-size: 12.5px; color: var(--text-2); margin: 0; }
   .actions {
     display: flex;
@@ -796,18 +850,13 @@ export const DASHBOARD_HTML = `<!doctype html>
   }
   table.audit-tbl thead th {
     text-align: left;
-    font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: .05em;
-    text-transform: uppercase;
+    font-size: 11.5px;
+    font-weight: 500;
     color: var(--text-3);
-    padding: 9px 12px;
+    padding: 8px 12px;
     border-bottom: 1px solid var(--border);
     background: var(--bg-1);
     white-space: nowrap;
-    position: sticky;
-    top: 0;
-    z-index: 2;
   }
   table.audit-tbl thead th.dur { text-align: right; }
   table.audit-tbl tbody tr.row {
@@ -865,9 +914,8 @@ export const DASHBOARD_HTML = `<!doctype html>
     top: 0;
     right: 0;
     bottom: 0;
-    width: min(460px, 100vw);
+    width: min(460px, 100%);
     background: var(--bg-1);
-    border-left: 1px solid var(--border);
     box-shadow: var(--shadow-float);
     z-index: 45;
     display: flex;
@@ -914,12 +962,10 @@ export const DASHBOARD_HTML = `<!doctype html>
     gap: 16px;
   }
   .drawer-sec-k {
-    font-size: 10.5px;
+    font-size: 11.5px;
     font-weight: 600;
-    letter-spacing: .06em;
-    text-transform: uppercase;
     color: var(--text-3);
-    margin: 0 0 6px;
+    margin: 0 0 8px;
   }
   .pipeline-strip {
     display: flex;
@@ -948,7 +994,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     flex-direction: column;
     gap: 2px;
   }
-  .meta-cell .k { font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+  .meta-cell .k { font-size: 11px; color: var(--text-3); }
   .meta-cell .v { font-size: 12px; color: var(--text); font-family: var(--mono); word-break: break-word; }
   .drawer-foot {
     display: flex;
@@ -1070,7 +1116,7 @@ export const DASHBOARD_HTML = `<!doctype html>
   /* simple editor groups */
   .sgroup { display: flex; flex-direction: column; gap: 8px; }
   .sgroup-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .sgroup h3 { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+  .sgroup h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); }
   .sgroup .help { margin: 0; font-size: 12px; color: var(--text-3); }
   .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
@@ -1243,13 +1289,13 @@ export const DASHBOARD_HTML = `<!doctype html>
   /* simulation rail */
   .sim-panel {
     position: sticky;
-    top: 0;
+    top: 16px;
     padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
-  .sim-panel h3 { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+  .sim-panel h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); }
   .sim-panel .help { margin: -8px 0 0; font-size: 12px; color: var(--text-3); }
   .sim-stats {
     display: grid;
@@ -1380,7 +1426,9 @@ export const DASHBOARD_HTML = `<!doctype html>
     .rail { display: none; }
     .workspace { height: auto; min-height: 100vh; }
     .mobile-bar { display: flex; position: sticky; top: 0; z-index: 25; }
+    table.audit-tbl thead th { position: static; }
     .topbar { padding: 0 14px; height: 46px; }
+    .topbar-sub, .sync-pill, #pending-hints, #approvals-hints { display: none; }
     .view { padding: 14px 14px 48px; overflow: visible; }
     .search { width: 100%; }
     .search-wrap { flex: 1; min-width: 160px; }
@@ -1421,25 +1469,30 @@ export const DASHBOARD_HTML = `<!doctype html>
     <nav class="nav" role="tablist" aria-label="Sections">
       <button class="nav-btn" role="tab" id="tab-live" aria-selected="true" aria-controls="live">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 7-6-14-3 7H2"/></svg>
-        <span class="label">Live</span>
-        <span class="badge-count" id="live-badge" hidden>0</span>
+        <span class="label">Home</span>
         <span class="kbd-hint">1</span>
+      </button>
+      <button class="nav-btn" role="tab" id="tab-approvals" aria-selected="false" aria-controls="approvals">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span class="label">Approvals</span>
+        <span class="badge-count" id="live-badge" hidden>0</span>
+        <span class="kbd-hint">2</span>
       </button>
       <button class="nav-btn" role="tab" id="tab-activity" aria-selected="false" aria-controls="activity">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
         <span class="label">Activity</span>
-        <span class="kbd-hint">2</span>
+        <span class="kbd-hint">3</span>
       </button>
       <button class="nav-btn" role="tab" id="tab-policy" aria-selected="false" aria-controls="policy">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6l-8-3z"/></svg>
         <span class="label">Policy</span>
-        <span class="kbd-hint">3</span>
+        <span class="kbd-hint">4</span>
       </button>
       <button class="nav-btn" role="tab" id="tab-servers" aria-selected="false" aria-controls="servers">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg>
         <span class="label">Servers</span>
         <span class="badge-alert" id="servers-alert-dot" hidden title="Open tool alerts"></span>
-        <span class="kbd-hint">4</span>
+        <span class="kbd-hint">5</span>
       </button>
     </nav>
 
@@ -1467,7 +1520,8 @@ export const DASHBOARD_HTML = `<!doctype html>
         <svg viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M3.5 5.5A1.5 1.5 0 0 1 5 4h4.5v4.5L6 12l3.5 3.5V20H5a1.5 1.5 0 0 1-1.5-1.5v-13z"/><path d="M20.5 5.5A1.5 1.5 0 0 0 19 4h-4.5v4.5L18 12l-3.5 3.5V20H19a1.5 1.5 0 0 0 1.5-1.5v-13z"/><path d="M12 8.7 15.3 12 12 15.3 8.7 12Z"/></svg>
       </span>
       <div class="seg" id="mobile-nav" role="group" aria-label="Sections">
-        <button type="button" data-tab="live" aria-pressed="true">Live</button>
+        <button type="button" data-tab="live" aria-pressed="true">Home</button>
+        <button type="button" data-tab="approvals" aria-pressed="false">Queue</button>
         <button type="button" data-tab="activity" aria-pressed="false">Log</button>
         <button type="button" data-tab="policy" aria-pressed="false">Policy</button>
         <button type="button" data-tab="servers" aria-pressed="false">Servers</button>
@@ -1476,7 +1530,7 @@ export const DASHBOARD_HTML = `<!doctype html>
     </header>
 
     <div class="topbar">
-      <h1 class="topbar-title" id="page-title">Live</h1>
+      <h1 class="topbar-title" id="page-title">Home</h1>
       <span class="topbar-sub" id="page-sub"></span>
       <div class="topbar-right">
         <span class="sync-pill" id="last-sync"></span>
@@ -1501,6 +1555,9 @@ export const DASHBOARD_HTML = `<!doctype html>
         <section class="section" id="tool-alerts-section" hidden>
           <div class="section-head">
             <h2 class="section-title">Tool alerts <span class="count" id="tool-alerts-count"></span></h2>
+            <div class="section-tools">
+              <button type="button" class="btn sm ghost" id="toggle-blocked-alerts" hidden></button>
+            </div>
           </div>
           <p class="section-help">A server is offering a tool whose description looks like hidden instructions, or changed since you pinned it.</p>
           <div id="tool-alerts" class="stack"></div>
@@ -1510,10 +1567,15 @@ export const DASHBOARD_HTML = `<!doctype html>
           <div class="section-head">
             <h2 class="section-title">Pending approvals <span class="count" id="pending-count"></span></h2>
             <div class="section-tools">
-              <span class="help-inline" id="pending-hints" hidden><span class="kbd">j</span> <span class="kbd">k</span> select &middot; <span class="kbd">a</span> approve &middot; <span class="kbd">d</span> deny</span>
+              <span class="help-inline" id="pending-hints" hidden><span class="kbd">j</span> <span class="kbd">k</span> select &nbsp; <span class="kbd">a</span> approve &nbsp; <span class="kbd">d</span> deny</span>
+              <button type="button" class="btn sm ghost" id="btn-open-queue" hidden>Open queue</button>
             </div>
           </div>
           <div id="pending" class="stack"></div>
+          <div class="queue-more" id="pending-more" hidden>
+            <span id="pending-more-txt"></span>
+            <button type="button" class="btn sm" id="btn-more-queue">Open full queue</button>
+          </div>
         </section>
 
         <section class="section" id="suggest-section" hidden>
@@ -1528,7 +1590,7 @@ export const DASHBOARD_HTML = `<!doctype html>
           <div class="section-head">
             <h2 class="section-title">Recent activity</h2>
             <div class="section-tools">
-              <button type="button" class="btn sm ghost" id="btn-view-all">View full log &rarr;</button>
+              <button type="button" class="btn sm ghost" id="btn-view-all">Full log</button>
             </div>
           </div>
           <div class="card table-wrap">
@@ -1544,7 +1606,25 @@ export const DASHBOARD_HTML = `<!doctype html>
       </div>
     </main>
 
-    <!-- VIEW 2: ACTIVITY (Full forensic audit log) -->
+    <!-- VIEW 2: APPROVALS (Full pending triage queue) -->
+    <main class="view" id="approvals" role="tabpanel" aria-labelledby="tab-approvals" hidden>
+      <div class="view-inner">
+        <div class="section-head">
+          <div class="seg" id="approval-phase" role="group" aria-label="Filter by request phase">
+            <button type="button" data-phase="" aria-pressed="true">All</button>
+            <button type="button" data-phase="call" aria-pressed="false">Calls</button>
+            <button type="button" data-phase="result" aria-pressed="false">Flagged results</button>
+          </div>
+          <div class="section-tools">
+            <span class="help-inline" id="approvals-hints" hidden><span class="kbd">j</span> <span class="kbd">k</span> select &nbsp; <span class="kbd">a</span> approve &nbsp; <span class="kbd">d</span> deny</span>
+            <span class="help-inline num" id="approvals-count"></span>
+          </div>
+        </div>
+        <div id="approvals-list" class="stack"></div>
+      </div>
+    </main>
+
+    <!-- VIEW 3: ACTIVITY (Full forensic audit log) -->
     <main class="view" id="activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
       <div class="view-wide">
         <div class="section-head">
@@ -1655,7 +1735,7 @@ export const DASHBOARD_HTML = `<!doctype html>
       </button>
     </div>
     <div class="klist">
-      <div class="krow"><span>Switch views</span><span class="keys"><span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span><span class="kbd">4</span></span></div>
+      <div class="krow"><span>Switch views</span><span class="keys"><span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span><span class="kbd">4</span><span class="kbd">5</span></span></div>
       <div class="krow"><span>Focus activity search</span><span class="keys"><span class="kbd">/</span></span></div>
       <div class="krow"><span>Move selection down / up</span><span class="keys"><span class="kbd">j</span><span class="kbd">k</span></span></div>
       <div class="krow"><span>Approve selected pending call</span><span class="keys"><span class="kbd">a</span></span></div>
@@ -1802,8 +1882,10 @@ function draw(id, html) {
 }
 
 // ---- state ----
+const HOME_PENDING_LIMIT = 2;
 let currentTab = "live";
 let pendingList = [];
+let approvalPhaseFilter = "";
 let selectedPendingId = null;
 let alertsList = [];
 let suggestionsList = [];
@@ -1818,7 +1900,8 @@ let catalog = { servers: {} };
 
 // ---- navigation ----
 const TAB_META = {
-  live: { title: "Live", sub: "Approvals, alerts and recent tool calls" },
+  live: { title: "Home", sub: "Overview, alerts, suggestions and recent calls" },
+  approvals: { title: "Approvals", sub: "Every call waiting for your decision" },
   activity: { title: "Activity", sub: "Audit trail across all clients and servers" },
   policy: { title: "Policy", sub: "First match wins" },
   servers: { title: "Servers", sub: "Servers and tools nodgate has seen" },
@@ -1826,7 +1909,7 @@ const TAB_META = {
 
 function showTab(name) {
   currentTab = name;
-  ["live", "activity", "policy", "servers"].forEach((t) => {
+  ["live", "approvals", "activity", "policy", "servers"].forEach((t) => {
     $(t).hidden = t !== name;
     $("tab-" + t).setAttribute("aria-selected", String(t === name));
   });
@@ -1835,68 +1918,136 @@ function showTab(name) {
   });
   $("page-title").textContent = TAB_META[name].title;
   $("page-sub").textContent = TAB_META[name].sub;
+  if (name === "live" || name === "approvals") renderPending(pendingList);
   if (name === "policy" && !policyLoaded) loadPolicy();
   if (name === "servers") renderServers();
   if (name === "activity") renderAudit();
 }
 
 $("tab-live").onclick = () => showTab("live");
+$("tab-approvals").onclick = () => showTab("approvals");
 $("tab-activity").onclick = () => showTab("activity");
 $("tab-policy").onclick = () => showTab("policy");
 $("tab-servers").onclick = () => showTab("servers");
 $("btn-view-all").onclick = () => showTab("activity");
+$("btn-open-queue").onclick = () => showTab("approvals");
+$("btn-more-queue").onclick = () => showTab("approvals");
 $("btn-refresh").onclick = () => refresh();
 $("mobile-nav").addEventListener("click", (ev) => {
   const b = ev.target.closest("button[data-tab]");
   if (b) showTab(b.getAttribute("data-tab"));
 });
+$("approval-phase").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-phase]");
+  if (!b) return;
+  approvalPhaseFilter = b.getAttribute("data-phase");
+  document.querySelectorAll("#approval-phase button").forEach((x) => {
+    x.setAttribute("aria-pressed", String(x === b));
+  });
+  renderPending(pendingList);
+});
 
-// ---- telemetry & pure-SVG sparkline ----
+// ---- telemetry & pure-SVG stacked Traffic Profile chart ----
+function fmtHm(ts) {
+  const d = new Date(ts);
+  const pad = (n) => (n < 10 ? "0" + n : String(n));
+  return pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+
 function sparklineSvg(rows) {
-  const buckets = new Array(16).fill(0);
+  const count = 12;
+  const buckets = Array.from({ length: count }, () => ({ ok: 0, warn: 0, bad: 0, total: 0 }));
   const now = Date.now();
-  const windowMs = 60 * 60 * 1000; // last hour in ~3.75m buckets, else spread across span
+  const windowMs = 60 * 60 * 1000;
   let oldest = now - windowMs;
   if (rows.length > 0) {
     const minTs = rows.reduce((m, r) => (r.ts < m ? r.ts : m), rows[0].ts);
     if (minTs < oldest) oldest = minTs;
   }
   const span = Math.max(60000, now - oldest);
+  const step = span / count;
   rows.forEach((r) => {
     const ratio = (r.ts - oldest) / span;
-    const idx = Math.max(0, Math.min(buckets.length - 1, Math.floor(ratio * buckets.length)));
-    buckets[idx]++;
+    const idx = Math.max(0, Math.min(count - 1, Math.floor(ratio * count)));
+    const b = buckets[idx];
+    b.total++;
+    if (r.decision === "allow") b.ok++;
+    else if (r.decision === "deny") b.bad++;
+    else b.warn++;
   });
-  const max = Math.max(1, Math.max.apply(null, buckets));
-  const w = 180;
-  const h = 30;
-  const bw = 7;
-  const gap = (w - bw * buckets.length) / (buckets.length - 1);
-  let rects = "";
-  buckets.forEach((n, i) => {
-    const bh = n === 0 ? 2 : Math.max(4, Math.round((n / max) * (h - 2)));
+  const actualMax = Math.max.apply(null, buckets.map((b) => b.total));
+  // Dynamic floor so a quiet hour with 1 call looks like a small tick instead of a 100% barcode.
+  const yMax = Math.max(4, actualMax);
+  const w = 264;
+  const h = 48;
+  const plotTop = 4;
+  const plotBottom = 44;
+  const plotH = plotBottom - plotTop;
+  const bw = 14;
+  const gap = (w - bw * count) / (count - 1);
+  const midY = (plotTop + plotH / 2).toFixed(1);
+
+  let shapes = '<line x1="0" y1="' + plotBottom + '" x2="' + w + '" y2="' + plotBottom + '" stroke="var(--border-strong)" stroke-width="1"/>';
+  shapes += '<line x1="0" y1="' + midY + '" x2="' + w + '" y2="' + midY + '" stroke="var(--border)" stroke-width="1" stroke-dasharray="3 3"/>';
+
+  buckets.forEach((b, i) => {
     const x = (i * (bw + gap)).toFixed(1);
-    const y = h - bh;
-    const fill = n === 0 ? "var(--border-strong)" : "var(--text)";
-    const op = n === 0 ? "0.45" : String((0.35 + 0.65 * (n / max)).toFixed(2));
-    rects += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="1.5" fill="' + fill + '" fill-opacity="' + op + '"><title>' + n + " calls</title></rect>";
+    const t0 = fmtHm(oldest + i * step);
+    const t1 = fmtHm(oldest + (i + 1) * step);
+    const parts = [];
+    if (b.ok) parts.push(b.ok + " allowed");
+    if (b.bad) parts.push(b.bad + " denied");
+    if (b.warn) parts.push(b.warn + " asked");
+    const tip = t0 + " to " + t1 + " — " + (b.total ? parts.join(", ") : "no calls");
+
+    if (b.total === 0) {
+      shapes += '<g><title>' + esc(tip) + '</title><rect x="' + x + '" y="' + (plotBottom - 2) + '" width="' + bw + '" height="2" rx="1" fill="var(--border-strong)" fill-opacity="0.55"/></g>';
+      return;
+    }
+    let yCursor = plotBottom;
+    const drawSeg = (n, fill) => {
+      if (!n) return "";
+      const rawH = (n / yMax) * plotH;
+      const sh = Math.max(3, Math.round(rawH));
+      yCursor -= sh;
+      return '<rect x="' + x + '" y="' + Math.max(plotTop, yCursor) + '" width="' + bw + '" height="' + Math.max(2, sh - 1) + '" rx="2" fill="' + fill + '"/>';
+    };
+    shapes += "<g><title>" + esc(tip) + "</title>" +
+      drawSeg(b.ok, "var(--ok-solid)") +
+      drawSeg(b.warn, "var(--warn-solid)") +
+      drawSeg(b.bad, "var(--bad-solid)") +
+      "</g>";
   });
-  const peak = Math.max.apply(null, buckets);
-  const label = span <= 3600000 ? "last hour" : "last " + Math.round(span / 3600000) + "h";
+
+  const label = span <= 3600000 ? "last 60m" : "last " + Math.round(span / 3600000) + "h";
+  const summary = rows.length + " calls over " + label + "; busiest bucket has " + actualMax + (actualMax === 1 ? " call." : " calls.");
   return {
-    svg: '<svg class="spark-svg" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" aria-hidden="true">' + rects + "</svg>",
-    meta: "busiest: " + peak + (peak === 1 ? " call" : " calls") + " &middot; " + label,
+    svg: '<svg class="spark-svg" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="' + esc(summary) + '">' +
+      "<title>Traffic profile</title><desc>" + esc(summary) + "</desc>" + shapes + "</svg>",
+    left: fmtHm(oldest),
+    mid: "peak " + actualMax + (actualMax === 1 ? " call" : " calls") + " (" + label + ")",
+    right: "now",
   };
 }
 
 function ratioBar(ok, bad, warn) {
   const sum = ok + bad + warn;
-  if (sum === 0) return '<div class="ratio-bar"><div class="seg-info" style="width:100%"></div></div>';
-  return '<div class="ratio-bar">' +
+  if (sum === 0) return '<div class="ratio-bar" role="img" aria-label="No calls recorded"><div class="seg-info" style="width:100%"></div></div>';
+  const lbl = ok + " allowed, " + bad + " denied" + (warn ? ", " + warn + " other" : "");
+  return '<div class="ratio-bar" role="img" aria-label="' + esc(lbl) + '">' +
     (ok ? '<div class="seg-ok" style="width:' + ((ok / sum) * 100).toFixed(1) + '%"></div>' : "") +
     (bad ? '<div class="seg-bad" style="width:' + ((bad / sum) * 100).toFixed(1) + '%"></div>' : "") +
     (warn ? '<div class="seg-warn" style="width:' + ((warn / sum) * 100).toFixed(1) + '%"></div>' : "") +
     "</div>";
+}
+
+function jumpDecision(v) {
+  decisionFilter = v;
+  document.querySelectorAll("#decision button").forEach((x) => {
+    x.setAttribute("aria-pressed", String(x.getAttribute("data-v") === v));
+  });
+  showTab("activity");
+  refresh();
 }
 
 function renderTelemetry(all, pendingCount) {
@@ -1910,32 +2061,42 @@ function renderTelemetry(all, pendingCount) {
   Object.keys(catalog.servers).forEach((s) => srvs.add(s));
 
   $("telemetry").innerHTML =
-    '<div class="metric">' +
+    '<button type="button" class="metric" data-jump="all">' +
       '<div class="metric-k"><span class="dot info"></span>Total calls</div>' +
       '<div class="metric-v">' + esc(total) + "</div>" +
       ratioBar(allowed, denied, asked) +
-    "</div>" +
-    '<div class="metric">' +
+    "</button>" +
+    '<button type="button" class="metric" data-jump="allow">' +
       '<div class="metric-k"><span class="dot ok"></span>Allowed</div>' +
       '<div class="metric-v">' + esc(allowed) + "</div>" +
       '<div class="metric-s">' + esc(pct(allowed)) + " of calls</div>" +
-    "</div>" +
-    '<div class="metric">' +
+    "</button>" +
+    '<button type="button" class="metric" data-jump="deny">' +
       '<div class="metric-k"><span class="dot bad"></span>Denied</div>' +
       '<div class="metric-v">' + esc(denied) + "</div>" +
       '<div class="metric-s">' + esc(pct(denied)) + " blocked</div>" +
-    "</div>" +
-    '<div class="metric">' +
+    "</button>" +
+    '<button type="button" class="metric" data-jump="approvals">' +
       '<div class="metric-k"><span class="dot warn"></span>Waiting</div>' +
       '<div class="metric-v" style="' + (pendingCount ? "color:var(--warn)" : "") + '">' + esc(pendingCount) + "</div>" +
       '<div class="metric-s">' + esc(srvs.size) + (srvs.size === 1 ? " server" : " servers") + "</div>" +
-    "</div>" +
+    "</button>" +
     '<div class="metric">' +
-      '<div class="metric-k">Traffic profile</div>' +
+      '<div class="spark-head"><div class="metric-k">Traffic profile</div>' +
+        '<div class="spark-legend"><span><i class="ok"></i>Allow</span><span><i class="bad"></i>Deny</span></div></div>' +
       spark.svg +
-      '<div class="metric-s">' + spark.meta + "</div>" +
+      '<div class="spark-foot"><span>' + esc(spark.left) + "</span><span>" + esc(spark.mid) + "</span><span>" + esc(spark.right) + "</span></div>" +
     "</div>";
 }
+
+$("telemetry").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-jump]");
+  if (!b) return;
+  const target = b.getAttribute("data-jump");
+  if (target === "approvals") showTab("approvals");
+  else if (target === "all") jumpDecision("");
+  else jumpDecision(target);
+});
 
 // ---- pending approvals ----
 async function act(id, action) {
@@ -1969,7 +2130,7 @@ function pendingCard(p) {
     : "";
   const pretty = esc(JSON.stringify(p.args, null, 2));
   return '<article class="card pcard pending-card' + selected + '" data-id="' + esc(p.id) + '">' +
-    '<div class="wait-track"><div class="wait-fill" data-created-bar="' + esc(p.createdTs) + '" style="width:' + elapsed + '%"></div></div>' +
+    '<div class="wait-track"><div class="wait-fill" data-created-bar="' + esc(p.createdTs) + '" style="transform:scaleX(' + (elapsed / 100).toFixed(3) + ')"></div></div>' +
     '<div class="pcard-head">' +
       '<span class="pcard-title">' + esc(p.server) + '<span class="slash">/</span>' + esc(p.tool) + "</span>" +
       '<span class="pill warn">' + esc(phase) + "</span>" +
@@ -1987,28 +2148,72 @@ function pendingCard(p) {
     "</div></article>";
 }
 
-function pendingCards() { return Array.from($("pending").querySelectorAll(".pending-card")); }
+function activePendingBox() {
+  return currentTab === "approvals" ? $("approvals-list") : $("pending");
+}
+function visiblePending() {
+  if (currentTab === "approvals") {
+    return approvalPhaseFilter ? pendingList.filter((p) => p.phase === approvalPhaseFilter) : pendingList;
+  }
+  return pendingList.slice(0, HOME_PENDING_LIMIT);
+}
+function pendingCards() { return Array.from(activePendingBox().querySelectorAll(".pending-card")); }
 function cardOf(id) { return pendingCards().find((c) => c.getAttribute("data-id") === id) || null; }
+
+function syncPendingBox(box, list, emptyTitle, emptyBody) {
+  if (!list.length) {
+    box.innerHTML = '<div class="card">' + emptyState("check", emptyTitle, emptyBody, true) + "</div>";
+    return;
+  }
+  // Cards still waiting are left alone, so a refresh keeps your scroll position and focus.
+  const cards = Array.from(box.querySelectorAll(".pending-card"));
+  if (!cards.length) box.innerHTML = "";
+  cards.forEach((c) => {
+    if (!list.some((p) => p.id === c.getAttribute("data-id"))) c.remove();
+  });
+  list.forEach((p) => {
+    const existing = Array.from(box.querySelectorAll(".pending-card")).find((c) => c.getAttribute("data-id") === p.id);
+    if (!existing) box.insertAdjacentHTML("beforeend", pendingCard(p));
+    else existing.classList.toggle("is-selected", p.id === selectedPendingId);
+  });
+}
 
 function renderPending(pending) {
   pendingList = pending;
   // The selection belongs to a call, not to a place in the list. When that call is answered
   // elsewhere the selection goes too, so a shortcut can never land on the call that moved up.
   if (!pending.some((p) => p.id === selectedPendingId)) selectedPendingId = null;
-  const box = $("pending");
-  if (!pending.length) {
-    box.innerHTML = '<div class="card">' + emptyState("check", "Queue is clear", "Calls that require your approval appear here live.", true) + "</div>";
+
+  const isQueue = currentTab === "approvals";
+  const shown = visiblePending();
+  // Keep .pending-card elements in the active container only so keyboard shortcuts and DOM queries never duplicate.
+  if (isQueue) {
+    $("pending").innerHTML = "";
+    syncPendingBox(
+      $("approvals-list"),
+      shown,
+      approvalPhaseFilter ? "Nothing in this filter" : "Queue is clear",
+      approvalPhaseFilter ? "Switch back to All to see other waiting requests." : "Calls that require your approval appear here live.",
+    );
   } else {
-    // Cards still waiting are left alone, so a refresh keeps your scroll position and focus.
-    const cards = pendingCards();
-    if (!cards.length) box.innerHTML = "";
-    cards.forEach((c) => {
-      if (!pending.some((p) => p.id === c.getAttribute("data-id"))) c.remove();
-    });
-    pending.forEach((p) => { if (!cardOf(p.id)) box.insertAdjacentHTML("beforeend", pendingCard(p)); });
+    $("approvals-list").innerHTML = "";
+    syncPendingBox(
+      $("pending"),
+      shown,
+      "Queue is clear",
+      "Calls that require your approval appear here live.",
+    );
   }
+
+  const extra = Math.max(0, pending.length - HOME_PENDING_LIMIT);
   $("pending-count").textContent = pending.length ? "(" + pending.length + ")" : "";
   $("pending-hints").hidden = pending.length === 0;
+  $("btn-open-queue").hidden = pending.length === 0;
+  $("pending-more").hidden = extra === 0;
+  $("pending-more-txt").textContent = extra + " more waiting in Approvals so Home stays uncluttered.";
+  $("approvals-count").textContent = shown.length + (shown.length === 1 ? " request" : " requests");
+  $("approvals-hints").hidden = shown.length === 0;
+
   const badge = $("live-badge");
   badge.textContent = pending.length;
   badge.hidden = pending.length === 0;
@@ -2023,7 +2228,7 @@ function selectPending(id) {
 // True when the line naming the server and tool is on screen.
 function cardInView(c) {
   const head = c.querySelector(".pcard-head").getBoundingClientRect();
-  const view = $("live").getBoundingClientRect();
+  const view = $(currentTab === "approvals" ? "approvals" : "live").getBoundingClientRect();
   return head.top >= Math.max(0, view.top) && head.bottom <= Math.min(window.innerHeight, view.bottom);
 }
 function revealCard(c) {
@@ -2032,9 +2237,11 @@ function revealCard(c) {
 }
 
 function moveSelection(step) {
-  const cur = pendingList.findIndex((p) => p.id === selectedPendingId);
-  const next = cur < 0 ? 0 : Math.max(0, Math.min(pendingList.length - 1, cur + step));
-  selectPending(pendingList[next].id);
+  const shown = visiblePending();
+  if (!shown.length) return;
+  const cur = shown.findIndex((p) => p.id === selectedPendingId);
+  const next = cur < 0 ? 0 : Math.max(0, Math.min(shown.length - 1, cur + step));
+  selectPending(shown[next].id);
   revealCard(cardOf(selectedPendingId));
 }
 
@@ -2050,53 +2257,150 @@ function answerSelected(action) {
   act(selectedPendingId, action);
 }
 
-$("pending").addEventListener("click", (ev) => {
-  const c = ev.target.closest(".pending-card");
-  if (!c) return;
-  const id = c.getAttribute("data-id");
-  const cp = ev.target.closest("button[data-copy-pending]");
-  if (cp) {
-    const p = pendingList.find((x) => x.id === id);
-    if (p) copyText(JSON.stringify(p.args, null, 2), cp);
-    return;
-  }
-  const btn = ev.target.closest("button[data-act]");
-  if (btn) act(id, btn.getAttribute("data-act"));
-  else selectPending(id);
-});
+function bindPendingBox(box) {
+  box.addEventListener("click", (ev) => {
+    const c = ev.target.closest(".pending-card");
+    if (!c) return;
+    const id = c.getAttribute("data-id");
+    const cp = ev.target.closest("button[data-copy-pending]");
+    if (cp) {
+      const p = pendingList.find((x) => x.id === id);
+      if (p) copyText(JSON.stringify(p.args, null, 2), cp);
+      return;
+    }
+    const btn = ev.target.closest("button[data-act]");
+    if (btn) act(id, btn.getAttribute("data-act"));
+    else selectPending(id);
+  });
+}
+bindPendingBox($("pending"));
+bindPendingBox($("approvals-list"));
 
 // ---- tool alerts ----
+let blockedToolFps = [];
+try { blockedToolFps = JSON.parse(localStorage.getItem("nodgate-blocked-tools") || "[]"); } catch (e) { /* storage unavailable */ }
+let showBlockedAlerts = false;
+
+function alertKey(a) {
+  return a.server + "/" + a.tool + "@" + (a.fingerprint || "");
+}
+function saveBlockedToolFps() {
+  try { localStorage.setItem("nodgate-blocked-tools", JSON.stringify(blockedToolFps.slice(-200))); } catch (e) { /* storage unavailable */ }
+}
+
 function alertCard(a) {
-  const what = a.kind === "changed" ? "changed since pinned" : "suspicious definition";
+  const rejected = blockedToolFps.indexOf(alertKey(a)) !== -1;
+  const what = rejected ? "blocked by you" : (a.kind === "changed" ? "changed since pinned" : "suspicious definition");
   const state = a.blocked ? "Hidden from the agent until you trust it." : "Still visible to the agent (warn mode).";
-  return '<article class="card pcard alert-card" data-server="' + esc(a.server) + '" data-tool="' + esc(a.tool) + '">' +
+  return '<article class="card pcard alert-card" data-server="' + esc(a.server) + '" data-tool="' + esc(a.tool) + '" data-fp="' + esc(a.fingerprint || "") + '">' +
     '<div class="pcard-head">' +
       '<span class="pcard-title">' + esc(a.server) + '<span class="slash">/</span>' + esc(a.tool) + "</span>" +
-      '<span class="pill ' + (a.blocked ? "bad" : "warn") + '">' + esc(what) + "</span>" +
+      '<span class="pill ' + (a.blocked || rejected ? "bad" : "warn") + '">' + esc(what) + "</span>" +
     "</div>" +
     (a.flags.length ? "<div>" + chips(a.flags) + "</div>" : "") +
     '<pre class="code">' + esc(a.description || "(no description)") + "</pre>" +
     '<div class="actions"><span class="help-inline">' + esc(state) + '</span><span class="grow"></span>' +
-    '<button type="button" class="btn danger-outline" data-trust="1">Trust this version</button></div></article>';
+    (rejected
+      ? ""
+      : '<button type="button" class="btn danger-outline" data-block-tool="1">Block this tool</button>') +
+    '<button type="button" class="btn" data-trust="1">Trust this version</button></div></article>';
 }
 
 function renderToolAlerts(alerts) {
   alertsList = alerts;
+  const active = alerts.filter((a) => blockedToolFps.indexOf(alertKey(a)) === -1);
+  const blockedCount = alerts.length - active.length;
+  const shown = showBlockedAlerts ? alerts : active;
   $("tool-alerts-section").hidden = alerts.length === 0;
-  draw("tool-alerts", alerts.map(alertCard).join(""));
-  $("tool-alerts-count").textContent = alerts.length ? "(" + alerts.length + ")" : "";
-  $("servers-alert-dot").hidden = alerts.length === 0;
+  draw("tool-alerts", shown.map(alertCard).join(""));
+  $("tool-alerts-count").textContent = active.length ? "(" + active.length + ")" : "";
+  $("servers-alert-dot").hidden = active.length === 0;
+  const toggle = $("toggle-blocked-alerts");
+  toggle.hidden = blockedCount === 0;
+  toggle.textContent = showBlockedAlerts
+    ? "Hide blocked"
+    : "Show blocked (" + blockedCount + ")";
+}
+
+$("toggle-blocked-alerts").addEventListener("click", () => {
+  showBlockedAlerts = !showBlockedAlerts;
+  renderToolAlerts(alertsList);
+});
+
+async function blockAlertedTool(a) {
+  try {
+    const res = await fetch("/api/policy");
+    if (!res.ok) {
+      toast(res.status === 404 ? "Could not add rule (no config file)" : "Could not read policy");
+      return;
+    }
+    const cur = await res.json();
+    if (!cur.rules) {
+      toast("Fix errors in Policy tab before blocking from here");
+      return;
+    }
+    const rulesDoc = cur.rules;
+    const already = rulesDoc.policies.some((p) =>
+      p.action === "deny" &&
+      p.match && p.match.server === a.server && p.match.tool === a.tool &&
+      !p.match.args && p.match.args_contain_secret === undefined && p.match.result_has_injection === undefined
+    );
+    let msg;
+    if (!already) {
+      rulesDoc.policies.unshift({ match: { server: a.server, tool: a.tool }, action: "deny" });
+      const applyRes = await fetch("/api/policy/apply", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ rules: rulesDoc, hash: cur.hash }),
+      });
+      if (!applyRes.ok) {
+        let err = "Could not save deny rule";
+        try { const j = await applyRes.json(); if (j && j.error) err = j.error; } catch (e) { /* keep default */ }
+        toast(err);
+        return;
+      }
+      policyLoaded = false;
+      msg = a.blocked
+        ? "Blocked " + a.server + " / " + a.tool + " in nodgate.yaml"
+        : "Deny rule added for " + a.server + " / " + a.tool + " (calls blocked; description still visible in warn mode)";
+    } else {
+      msg = a.server + " / " + a.tool + " already has a deny rule";
+    }
+    const k = alertKey(a);
+    if (blockedToolFps.indexOf(k) === -1) {
+      blockedToolFps.push(k);
+      saveBlockedToolFps();
+    }
+    toast(msg);
+    refresh();
+  } catch (e) {
+    toast("Could not reach gateway");
+  }
 }
 
 $("tool-alerts").addEventListener("click", async (ev) => {
-  const btn = ev.target.closest("button[data-trust]");
-  const c = btn && btn.closest(".pcard");
+  const blockBtn = ev.target.closest("button[data-block-tool]");
+  const trustBtn = ev.target.closest("button[data-trust]");
+  const c = (blockBtn || trustBtn) && (blockBtn || trustBtn).closest(".pcard");
   if (!c) return;
+  const server = c.getAttribute("data-server");
+  const tool = c.getAttribute("data-tool");
+  const fp = c.getAttribute("data-fp") || "";
+  if (blockBtn) {
+    const a = alertsList.find((x) => x.server === server && x.tool === tool) || { server: server, tool: tool, fingerprint: fp, blocked: false };
+    blockBtn.disabled = true;
+    await blockAlertedTool(a);
+    blockBtn.disabled = false;
+    return;
+  }
   await fetch("/api/tools/trust", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ server: c.getAttribute("data-server"), tool: c.getAttribute("data-tool") }),
+    body: JSON.stringify({ server: server, tool: tool }),
   });
+  const k = alertKey({ server: server, tool: tool, fingerprint: fp });
+  blockedToolFps = blockedToolFps.filter((x) => x !== k);
+  saveBlockedToolFps();
   toast("Trusted tool version");
   refresh();
 });
@@ -2152,7 +2456,7 @@ function tickWaits() {
   });
   document.querySelectorAll(".wait-fill[data-created-bar]").forEach((el) => {
     const pct = Math.min(100, Math.round((Math.max(0, Date.now() - Number(el.getAttribute("data-created-bar"))) / 120000) * 100));
-    el.style.width = pct + "%";
+    el.style.transform = "scaleX(" + (pct / 100).toFixed(3) + ")";
   });
   if (lastSyncTs) $("last-sync").textContent = "Updated " + ago(lastSyncTs);
 }
@@ -2202,7 +2506,7 @@ function renderAudit() {
     ? emptyState("search", "No matching activity", "Try clearing your search or server filter.", true)
     : emptyState("inbox", "No activity yet", "Tool calls through nodgate will appear here.", true));
 
-  const recent = allAuditRows.slice(0, 12);
+  const recent = allAuditRows.slice(0, 5);
   $("audit-recent").innerHTML = recent.map(auditRow).join("");
   $("audit-recent-empty").innerHTML = recent.length ? "" :
     emptyState("inbox", "No activity yet", "Tool calls through nodgate will appear here.", true);
@@ -2487,9 +2791,10 @@ document.addEventListener("keydown", (ev) => {
   if (ev.key === "?") { ev.preventDefault(); setKbdModal($("kbd-modal").hidden); return; }
   if (!$("kbd-modal").hidden) return; // the shortcuts window covers the page
   if (ev.key === "1") { showTab("live"); return; }
-  if (ev.key === "2") { showTab("activity"); return; }
-  if (ev.key === "3") { showTab("policy"); return; }
-  if (ev.key === "4") { showTab("servers"); return; }
+  if (ev.key === "2") { showTab("approvals"); return; }
+  if (ev.key === "3") { showTab("activity"); return; }
+  if (ev.key === "4") { showTab("policy"); return; }
+  if (ev.key === "5") { showTab("servers"); return; }
   if (ev.key === "/") {
     ev.preventDefault();
     showTab("activity");
@@ -2497,7 +2802,7 @@ document.addEventListener("keydown", (ev) => {
     return;
   }
 
-  if (currentTab === "live" && pendingList.length > 0 && !$("drawer").classList.contains("open")) {
+  if ((currentTab === "live" || currentTab === "approvals") && pendingList.length > 0 && !$("drawer").classList.contains("open")) {
     if (ev.key === "j" || ev.key === "k") { moveSelection(ev.key === "j" ? 1 : -1); return; }
     if (ev.key === "a" || ev.key === "d") {
       if (!ev.repeat) answerSelected(ev.key === "a" ? "approve" : "deny"); // a held key answers once
