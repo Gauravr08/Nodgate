@@ -14,6 +14,7 @@ const FLAG_LABELS: Record<string, string> = {
   "secret:high-entropy": "a long random string that looks like a key",
   "secret:unserializable": "arguments that could not be inspected",
   "path:outside-roots": "a file path outside the allowed folders",
+  "injection:experimental-classifier": "a possible instruction flagged by the experimental classifier",
   "injection:override-phrase": "text telling the model to ignore its instructions",
   "injection:system-prompt": "text posing as a system message",
   "injection:hidden-marker": "instructions hidden in a comment",

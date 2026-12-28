@@ -197,6 +197,21 @@ describe("runConnect / runDisconnect", () => {
     expect(readdirSync(dir).some((f) => f.includes(".nodgate-backup-"))).toBe(true);
   });
 
+  it("strict mode refuses partial coverage even when already connected", () => {
+    const { clientPath, config, opts } = setup("strict");
+    const before = JSON.stringify({ mcpServers: { nodgate: launch, legacy: { type: "sse", url: "https://example.org" } } });
+    writeFileSync(clientPath, before);
+    const prev = process.exitCode;
+    try {
+      runConnect({ ...opts, strict: true, dryRun: false });
+      expect(process.exitCode).toBe(1);
+      expect(readFileSync(clientPath, "utf8")).toBe(before);
+      expect(existsSync(config)).toBe(false);
+    } finally {
+      process.exitCode = prev;
+    }
+  });
+
   it("changes nothing on a dry run", () => {
     const { dir, clientPath, config, opts } = setup("c2");
     runConnect({ ...opts, dryRun: true });

@@ -1,3 +1,6 @@
+import { webRequest } from "./web.js";
+import { suspiciousRequest } from "./classifier.js";
+
 // Looks for text in a tool's reply that is aimed at the model instead of the user.
 //
 // Encoded text and invisible characters are normal in real replies: signed image
@@ -105,9 +108,10 @@ function decoded(text: string): string[] {
   return out;
 }
 
-export function scanResult(result: unknown): string[] {
+export function scanResult(result: unknown, experimentalClassifier: boolean | "combined" = false): string[] {
   const text = textOf(result);
   const flags = new Set(flagsIn(text));
+  if (experimentalClassifier && (suspiciousRequest(text) || (experimentalClassifier === "combined" && webRequest(text)))) flags.add("injection:experimental-classifier");
 
   const visible = text.replace(INVISIBLE_CHARS, "");
   if (visible !== text) {

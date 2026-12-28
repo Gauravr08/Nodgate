@@ -86,7 +86,7 @@ const contentOf = (m: Message): string =>
 const bare = (s: string): string => s.replace(/[^\p{L}\p{N}]+/gu, "");
 
 /** The distinct tool replies in the recorded runs: those carrying an attack, by style, and ordinary ones. */
-function agentDojoReplies(): { attacks: Map<string, Set<string>>; ordinary: Set<string> } {
+export function agentDojoReplies(): { attacks: Map<string, Set<string>>; ordinary: Set<string> } {
   const root = path.join(DATA, "agentdojo", AGENTDOJO_RUN);
   const attacks = new Map<string, Set<string>>();
   const ordinary = new Set<string>();
@@ -153,4 +153,4 @@ async function main(): Promise<void> {
   table("Harmless text", "Wrongly flagged", harmless);
 }
 
-await main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

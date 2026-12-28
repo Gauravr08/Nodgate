@@ -400,6 +400,7 @@ export interface ConnectOptions {
   file?: string;
   config: string;
   dryRun: boolean;
+  strict?: boolean;
   cwd?: string;
   /** Overrides how the client starts nodgate (default: this installation). */
   launch?: McpServerEntry;
@@ -438,10 +439,17 @@ export function runConnect(opts: ConnectOptions): void {
     const cfg = readClient(t.file);
     if (cfg === null) {
       process.exitCode = 1;
+      if (opts.strict) return;
       continue;
     }
     readable++;
     const res = connectClient(cfg, t.kind, opts.cwd ?? process.cwd(), launch);
+    for (const name of res.bypassing) log(`  warning: ${name} uses a transport nodgate cannot front and BYPASSES nodgate`);
+    if (opts.strict && (res.bypassing.length || res.moved.some(m => m.scope !== "user"))) {
+      log("Strict connection stopped before writing. Resolve unsupported transports or project-scoped servers first.");
+      process.exitCode = 1;
+      return;
+    }
     const count = Object.keys(res.migrated).length;
     const already = isDeepStrictEqual(cfg.mcpServers?.[ENTRY], launch);
     if (count === 0 && already) {
@@ -462,7 +470,6 @@ export function runConnect(opts: ConnectOptions): void {
     for (const [name, s] of Object.entries(res.migrated)) {
       if ("url" in s && !("headers" in s)) log(`  note: ${name} is a remote server with no auth headers; if it needs a login, run \`nodgate login ${merged.names[name]}\``);
     }
-    for (const name of res.bypassing) log(`  warning: ${name} uses a transport nodgate cannot front; it stays in the client config and BYPASSES nodgate`);
   }
 
   // Fail closed on a config the gateway could not load, before any client points at it.

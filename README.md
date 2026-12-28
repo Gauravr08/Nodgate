@@ -6,7 +6,7 @@
 </picture>
 
 A local security gateway between your AI agent and its MCP tools.<br>
-Every tool call is checked, explained in plain English, and logged.
+Nodgate checks and logs calls routed through it. Warden is the repository name.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-18181b)](LICENSE)
 [![Node 22.13+](https://img.shields.io/badge/node-22.13%2B-18181b)](https://nodejs.org)
@@ -151,6 +151,8 @@ How good is the scanner that looks for hidden instructions in replies? Scored on
 | AgentDojo | ordinary tool replies | 0 of 167 |
 
 Run it yourself with `npm run bench`. All the data is pinned, so you get the same numbers. The method and its limits are in [bench/README.md](bench/README.md).
+
+See the [gateway evaluation and pilot guide](bench/gateway.md) for measured latency, downstream execution checks, strict setup and the opt-in experimental classifier.
 
 ## Everyday use
 
@@ -345,8 +347,8 @@ The gateway takes its environment from the client that started it. If your serve
 
 **✅ What it stops**
 
-- MCP servers doing destructive or out-of-scope things unasked
-- Credentials leaving through tool arguments
+- Routed calls denied by policy before execution
+- Recognized credential patterns in tool arguments when a matching deny rule applies
 - Runaway call rates
 - Known prompt-injection phrases reaching your agent unseen, in tool replies, resources and prompts
 - Known tool-poisoning tricks, and silent changes to a tool you already use (in `block` mode; `warn` only tells you)

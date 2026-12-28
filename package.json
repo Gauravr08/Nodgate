@@ -36,6 +36,13 @@
     "test": "vitest run",
     "test:e2e": "cross-env E2E=1 vitest run tests/e2e",
     "bench": "tsx bench/run.ts",
+    "bench:gateway": "tsx bench/gateway.ts",
+    "bench:hybrid": "tsx bench/run.ts --scanner bench/hybrid.ts",
+    "train": "tsx bench/train.ts",
+    "train:web": "python bench/spml.py && tsx bench/train-web.ts",
+    "bench:web": "tsx bench/metrics.ts --web",
+    "bench:metrics": "tsx bench/metrics.ts",
+    "demo:review": "tsx bench/review.ts",
     "dev": "tsx src/cli/index.ts",
     "prepack": "npm run build"
   },

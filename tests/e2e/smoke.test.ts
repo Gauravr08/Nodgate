@@ -26,6 +26,7 @@ audit: { db_path: ${JSON.stringify(dbPath)} }
 `);
 
     const transport = new StdioClientTransport({
+      env: { ...(process.env as Record<string, string>), NODGATE_HOME: dir },
       command: process.execPath,
       args: [path.resolve("dist/cli/index.js"), "start", "--config", configPath],
     });

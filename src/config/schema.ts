@@ -57,6 +57,7 @@ export const NodgateConfigSchema = z.object({
   scanner: z
     .object({
       allowed_roots: z.array(z.string()).optional(),
+      experimental_classifier: z.union([z.boolean(), z.literal("combined")]).optional(),
       // What to do when a tool's definition looks poisoned or changed since it was pinned.
       tool_definitions: z.enum(["off", "warn", "block"]).default("warn"),
     })

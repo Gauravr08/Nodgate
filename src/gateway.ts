@@ -523,7 +523,7 @@ export class Gateway {
       return { failed: (e as Error).message };
     }
 
-    const resultFlags = scanResult(result);
+    const resultFlags = scanResult(result, config.scanner.experimental_classifier);
     const allFlags = [...argFlags, ...resultFlags];
     const rdec = decideResult(config, { server, tool, args, flags: resultFlags });
     if (rdec !== null) {

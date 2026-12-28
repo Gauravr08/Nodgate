@@ -208,7 +208,8 @@ program
   .option("--config <path>", "the nodgate.yaml to create or extend", defaultConfigPath())
   .option("--dry-run", "show what would change without writing anything", false)
   .option("--hooks", "also put Claude Code's own tools (Bash, Write, Edit...) under the rules", false)
-  .action(async (opts: { client?: ClientKind[]; file?: string; config: string; dryRun: boolean; hooks: boolean }) => {
+  .option("--strict", "abort before writing on unsupported transports, unreadable files or scope expansion", false)
+  .action(async (opts: { client?: ClientKind[]; file?: string; config: string; dryRun: boolean; hooks: boolean; strict: boolean }) => {
     const text = (): string | null => {
       try {
         return readFileSync(opts.config, "utf8");
@@ -217,7 +218,7 @@ program
       }
     };
     const before = text();
-    runConnect({ clients: opts.client, file: opts.file, config: opts.config, dryRun: opts.dryRun, hooks: opts.hooks });
+    runConnect({ clients: opts.client, file: opts.file, config: opts.config, dryRun: opts.dryRun, hooks: opts.hooks, strict: opts.strict });
     // A gateway that is already running read its servers at startup: stop it, and the
     // next client to start launches one that knows the servers just added.
     if (before !== null && text() !== before && (await stopDaemons(opts.config)).length > 0) {
