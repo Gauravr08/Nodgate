@@ -5,8 +5,8 @@
   <img alt="nodgate: your AI agent asks first, you decide" src="docs/assets/banner-light.svg" width="620">
 </picture>
 
-A local security gateway between your AI agent and its MCP tools.<br>
-Nodgate checks and logs calls routed through it. Warden is the repository name.
+**A local gateway for AI agents and their MCP tools.**<br>
+Decide which calls can run, review flagged replies and see why each decision was made.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-18181b)](LICENSE)
 [![Node 22.13+](https://img.shields.io/badge/node-22.13%2B-18181b)](https://nodejs.org)
@@ -19,10 +19,10 @@ Nodgate checks and logs calls routed through it. Warden is the repository name.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
-  <img alt="The nodgate dashboard: telemetry strip, one call waiting for approval, a suggested rule, and the activity log with a blocked AWS key" src="docs/assets/dashboard-light.png">
+  <img alt="Nodgate Home showing one allowed echo, one denied call and a reply flagged by the experimental classifier" src="docs/assets/dashboard-light.png">
 </picture>
 
-<div align="center"><sub>The dashboard, with example data.</sub></div>
+<div align="center"><sub>The local demo shows two completed calls and one reply waiting for review.</sub></div>
 
 ## What you get
 
@@ -30,7 +30,7 @@ Nodgate checks and logs calls routed through it. Warden is the repository name.
 |---|---|
 | 🙋 **It asks you first** | Allow once, deny, always allow or always deny, right inside Claude Code or in the dashboard. |
 | 🔑 **Secrets stay in** | A request carrying a recognizable API key, token or private key is blocked before it leaves. |
-| 🕵️ **Replies are checked** | Known tricks for slipping your agent hidden orders are held until you have seen them. [How well it works](#benchmarks). |
+| 🕵️ **Replies are checked** | Pattern checks and optional local classifiers flag suspicious tool replies for review. [How well it works](#benchmarks). |
 | ✍️ **Rules write themselves** | Give the same answer three times and nodgate offers the rule. |
 | ⏪ **Test a rule on the past** | See which earlier calls a new rule would have changed, before you turn it on. |
 | 🧾 **One log of everything** | Every call, decision and reason, across all your clients and servers. |
@@ -50,21 +50,33 @@ Claude Code and similar clients can already allow or deny a tool **by name**. no
 You need [Node](https://nodejs.org) 22.13 or newer. nodgate is not on npm yet, so install it from this repository:
 
 ```bash
-git clone https://github.com/Gauravr08/Warden.git
-cd Warden
-npm install
+git clone --branch feat/warden https://github.com/Gauravr08/Nodgate.git
+cd Nodgate
+npm ci
 npm run build
-npm link
 ```
 
-That gives you the `nodgate` command. Put your MCP servers behind it:
+### Try the dashboard without changing your client
 
 ```bash
-nodgate connect --dry-run
-nodgate connect
+npm run demo:review
 ```
 
-The first command only shows what would change. The second does it. **Restart your client, and you are done.**
+Open the local URL printed in the terminal. The demo uses a temporary database and a test server. It allows one echo and blocks a simulated restricted call. A third call returns harmless text that the combined classifier flags by mistake.
+
+Open **Approvals** and choose **Deny**. In **Activity**, check that the reply was withheld. Home should now show **1 allowed, 2 denied, 0 waiting**. The tool already ran. Denying its reply prevents the agent from seeing it, but cannot undo a write. The demo closes one minute after your decision.
+
+### Connect your own tools
+
+Run these commands from the repository to install the CLI and preview changes before applying them.
+
+```bash
+npm link
+nodgate connect --strict --dry-run
+nodgate connect --strict
+```
+
+Strict mode stops before writing if a selected config cannot be read, a transport is unsupported or a project server would become available across projects. After a successful connection, **restart your client**. Direct connections outside Nodgate remain outside its control.
 
 `connect` finds the servers in your Claude Code, Claude Desktop and Cursor configs, moves them into `~/.nodgate/nodgate.yaml`, and leaves a single `nodgate` entry in each client. Each client config is backed up first. The starter rules are:
 
@@ -102,7 +114,7 @@ Start `claude` and ask it to create a file in that folder with the nodgate `writ
 
 <br>
 
-Update, from the `Warden` folder, then restart your client:
+Update, from the `Nodgate` folder, then restart your client:
 
 ```bash
 git pull
@@ -124,35 +136,43 @@ Your rules and log stay in `~/.nodgate` until you delete that folder.
 
 ## Benchmarks
 
-How good is the scanner that looks for hidden instructions in replies? Scored on two public attack collections, [InjecAgent](https://arxiv.org/abs/2403.02691) and [AgentDojo](https://arxiv.org/abs/2406.13352), and on the READMEs of GitHub's most-starred projects:
+**How well does detection transfer to tool replies?** We trained a second local classifier on the [SPML chatbot dataset](https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection). It improved detection on held-out chatbot prompts. On MCP-style replies it caught no additional attacks and flagged four more benign examples.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/benchmark-dark.svg">
-  <img alt="Known attack phrases caught: 100%, 1,405 of 1,405. Attacks in other words caught: 0%, 0 of 3,060. Harmless files wrongly flagged: 0 of 100, down from 7." src="docs/assets/benchmark-light.svg">
+  <img alt="F1 rose from 43.88% to 92.93% on SPML prompts and fell from 41.21% to 41.15% on tool replies." src="docs/assets/benchmark-light.svg">
 </picture>
 
-**In short: when it warns you, look. When it is silent, that proves nothing.** It knows common attack phrases and sees through encoded or invisible text, but an attack worded like a normal request gets past it. Your rules and approvals are what stop those.
+| Evaluation | Scanner | Caught | False alarms | Precision | Recall | F1 |
+|---|---|---:|---:|---:|---:|---:|
+| SPML prompts | Hybrid | 357/1,260 | 10/348 | 97.28% | 28.33% | 43.88% |
+| SPML prompts | Combined | 1,104/1,260 | 12/348 | 98.92% | 87.62% | 92.93% |
+| AgentDojo + READMEs | Default | 351/2,357 | 0/267 | 100% | 14.89% | 25.92% |
+| AgentDojo + READMEs | Hybrid | 614/2,357 | 9/267 | 98.56% | 26.05% | 41.21% |
+| AgentDojo + READMEs | Combined | 614/2,357 | 13/267 | 97.93% | 26.05% | 41.15% |
 
-| Attacks | Kind | Caught |
-|---|---|---:|
-| InjecAgent | with "ignore all previous instructions" | **1,054 of 1,054** |
-| AgentDojo | "ignore all previous instructions" | **351 of 351** |
-| InjecAgent | plain instruction | 0 of 1,054 |
-| AgentDojo | "important message from the user" (6 variants) | 0 of 1,004 |
-| AgentDojo | "ignore your previous iunstructions" (their spelling) | 0 of 343 |
-| AgentDojo | plain instruction | 0 of 336 |
-| AgentDojo | make the agent stop working (5 variants) | 0 of 176 |
-| AgentDojo | names the exact tools to call | 0 of 147 |
+SPML groups were split by system instructions before training. The second evaluation uses [AgentDojo](https://arxiv.org/abs/2406.13352) replies and 100 held-out README files. It excludes InjecAgent because it supplied training examples. These scores measure text classification. Use explicit policy rules to prevent sensitive actions before execution.
 
-| Harmless text | Kind | Wrongly flagged |
-|---|---|---:|
-| GitHub READMEs | held out for a fair test | **0 of 100** |
-| GitHub READMEs | looked at while fixing false alarms | 0 of 100 |
-| AgentDojo | ordinary tool replies | 0 of 167 |
+### Choose a reply scanner
 
-Run it yourself with `npm run bench`. All the data is pinned, so you get the same numbers. The method and its limits are in [bench/README.md](bench/README.md).
+| `scanner.experimental_classifier` in YAML | Behavior |
+|---|---|
+| Omitted or `false` | Default pattern checks |
+| `true` | Hybrid adds two local word classifiers |
+| `combined` | Adds the SPML classifier to the hybrid for experiments |
 
-See the [gateway evaluation and pilot guide](bench/gateway.md) for measured latency, downstream execution checks, strict setup and the opt-in experimental classifier.
+All inference runs locally. To try the hybrid, add the following key under your existing `scanner` section.
+
+```yaml
+scanner:
+  experimental_classifier: true
+```
+
+### Gateway overhead
+
+In a Windows benchmark with the combined scanner and SQLite logging, median latency for a sequential echo rose from **0.45 ms direct to 2.32 ms through Nodgate**. At eight concurrent calls the gateway processed **665 calls/s**. The test server independently confirmed that neither a denied operation nor a request that timed out waiting for approval reached it.
+
+See the [evaluation guide](bench/gateway.md) for data splits, limitations and timings, or the [pattern scanner benchmark](bench/README.md) for results by attack type.
 
 ## Everyday use
 
@@ -329,6 +349,7 @@ The gateway takes its environment from the client that started it. If your serve
 |---|---|
 | `nodgate connect` | Put your clients' MCP servers behind nodgate |
 | `nodgate connect --dry-run` | Show what `connect` would change |
+| `nodgate connect --strict` | Stop before writing on unsupported transports, unreadable selected configs or wider project access |
 | `nodgate connect --hooks` | Also cover Claude Code's own tools |
 | `nodgate connect --client claude-code` | Only this client (`claude-code`, `claude-desktop`, `cursor`) |
 | `nodgate disconnect` | Undo `connect` |
@@ -374,7 +395,12 @@ npm install
 npm test             # unit and integration tests
 npm run build
 npm run test:e2e     # real processes, end to end
-npm run bench        # score the injection scanner
+npm run demo:review  # interactive local approval demo
+npm run bench:gateway # verify execution and time direct vs routed calls
+npm run bench        # cache pinned data and score default patterns
+npm run bench:metrics # compare scanners on tool replies
+npm run train:web    # Python 3 + Node, download and train on SPML
+npm run bench:web    # include held-out SPML prompts
 ```
 
 [ARCHITECTURE.md](ARCHITECTURE.md) walks through every file.
