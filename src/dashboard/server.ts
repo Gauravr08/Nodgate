@@ -136,8 +136,6 @@ function policyApply(configPath: string, b: Record<string, unknown>): { status: 
     isDeepStrictEqual(next.dashboard, cur.dashboard) &&
     next.approval_timeout_ms === cur.approval_timeout_ms;
   if (!same) return { status: 400, body: { ok: false, error: RESTRICTED_MSG } };
-  // Write in place (not tmp+rename): fs.watch on Linux/macOS follows the inode, so a
-  // rename would silently stop hot-reload for every later edit.
   writeFileSync(configPath, yaml);
   return { status: 200, body: { ok: true, hash: sha256(yaml), yaml } };
 }

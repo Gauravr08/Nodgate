@@ -50,7 +50,7 @@ Claude Code and similar clients can already allow or deny a tool **by name**. no
 You need [Node](https://nodejs.org) 22.13 or newer. nodgate is not on npm yet, so install it from this repository:
 
 ```bash
-git clone --branch feat/warden https://github.com/Gauravr08/Nodgate.git
+git clone --branch main https://github.com/Gauravr08/Nodgate.git
 cd Nodgate
 npm ci
 npm run build

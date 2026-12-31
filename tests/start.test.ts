@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -207,6 +207,10 @@ describe("watchPolicies", () => {
     await vi.waitFor(() => expect(warnings.length).toBeGreaterThan(0), { timeout: 5000, interval: 100 });
     expect(live.policies).toHaveLength(1); // last-good kept
 
+    const replacement = path.join(dir, "replacement.yaml");
+    writeFileSync(replacement, "policies: []\n");
+    renameSync(replacement, configPath);
+    await vi.waitFor(() => expect(live.policies).toHaveLength(0), { timeout: 5000 });
     stop();
   }, 15000);
 });

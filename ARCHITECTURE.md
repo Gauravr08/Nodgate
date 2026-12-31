@@ -394,9 +394,8 @@ that `nodgate simulate` prints; `--json` emits the raw `SimResult` instead.
   Apply returns 409 if `hash` is stale, and 400 if the YAML is invalid or if
   `servers`, `audit`, `dashboard` or `approval_timeout_ms` differ from the file on
   disk — a page must never change which commands nodgate spawns. It writes the
-  file **in place** (not tmp + rename: `fs.watch` follows the inode on
-  Linux/macOS, so a rename would silently stop hot-reload), and the existing
-  `watchPolicies` picks the change up.
+  file in place. `watchPolicies` compares file contents every 500 ms, so it
+  also detects replacements made by external editors.
   **CSRF guard on every POST route:** `content-type` must be `application/json`
   (forces a CORS preflight for cross-origin pages) and, if an `Origin` header is
   present, it must be `http://127.0.0.1:<port>` or `http://localhost:<port>`;

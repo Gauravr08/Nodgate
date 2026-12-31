@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdirSync, rmSync, watch, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -32,7 +32,17 @@ export function watchPolicies(
   onReload?: () => void,
 ): () => void {
   let timer: NodeJS.Timeout | null = null;
-  const watcher = watch(configPath, () => {
+  // Capture the baseline synchronously. Native file events can miss an immediate
+  // edit on macOS or stay attached to an old inode after an editor replaces it.
+  const snapshot = () => {
+    try { return readFileSync(configPath, "utf8"); }
+    catch { return null; }
+  };
+  let previous = snapshot();
+  const watcher = setInterval(() => {
+    const current = snapshot();
+    if (current === previous) return;
+    previous = current;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
       try {
@@ -50,10 +60,10 @@ export function watchPolicies(
         onWarning(msg);
       }
     }, 200);
-  });
+  }, 500);
   return () => {
     if (timer) clearTimeout(timer);
-    watcher.close();
+    clearInterval(watcher);
   };
 }
 
