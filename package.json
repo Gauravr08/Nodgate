@@ -17,7 +17,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Gauravr08/Warden.git"
+    "url": "git+https://github.com/Gauravr08/Nodgate.git"
   },
   "type": "module",
   "bin": {
